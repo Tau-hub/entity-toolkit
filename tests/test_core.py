@@ -749,6 +749,14 @@ class PatchCompleteness(unittest.TestCase):
         self.assertEqual(perks.rating_of(rated, "Hex: Blood Favour"), {"note": 56})
         self.assertEqual(perks.rating_of(rated, "Hex: Plaything"), {})
 
+    def test_the_scoreboard_rows_are_found_where_the_game_puts_them(self):
+        from entity_toolkit import auto
+        old = [(286, 356, "NANCY"), (342, 517, "THALITA"), (286, 678, "FENG"), (822, 838, "BOT"), (286, 999, "THE")]
+        self.assertEqual(auto.shift_of(old), (0, 0))
+        new = [(385, 340, "A2"), (386, 500, "SIENNA"), (442, 822, "NEA"), (332, 985, "7"), (386, 982, "THE")]  # patch 10.3.0
+        self.assertEqual(auto.shift_of(new), (100, -16))
+        self.assertEqual(auto.shift_of([(386, 500, "SIENNA")]), (0, 0))
+
     def test_general_perks_are_rated_too(self):
         from entity_toolkit.database import builds
         docs = {"1": {"name": "Resilience", "value": 966, "belongsTo": "Survivor"}, "2": {"name": "Lithe", "value": 800, "belongsTo": "Feng Min"}}

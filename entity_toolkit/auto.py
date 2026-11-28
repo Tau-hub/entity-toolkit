@@ -91,6 +91,34 @@ _EMPTY_DIAMOND = np.frombuffer(base64.b64decode(
 ), dtype=np.int8).reshape(30, 30).astype(float)
 
 
+NAME_X, NAME_Y = 286, 356  # left of the character names and centre of the first row's, where PERKS_X, ROW_Y and the level badges were measured
+
+
+def shift_of(words):
+    """(dx, dy): how far the scoreboard's rows are from where they were measured, in px on a 1440-high screen (dy negative = higher).
+    `words`: [(left, centre height, text)] of the first word of each text line of the rows. (0, 0) when there is too little to go by."""
+    offs = sorted((c - NAME_Y + ROW_STEP / 2) % ROW_STEP - ROW_STEP / 2 for _, c, _ in words)
+    if len(offs) < 2:
+        return 0, 0
+    dy = offs[len(offs) // 2]
+    # the leftmost name of a row (a cross-play icon pushes some further right; yours never has it). Icons read as stray letters are left out
+    lefts = [x for x, c, t in words if sum(ch.isalpha() for ch in t) >= 3 and abs((c - NAME_Y - dy + ROW_STEP / 2) % ROW_STEP - ROW_STEP / 2) <= 8]
+    dx = min(lefts) - NAME_X if lefts else 0
+    return (round(dx) if -20 <= dx <= 160 else 0), (round(dy) if abs(dy) <= 40 else 0)
+
+
+def board_shift(img):
+    """The game moves the rows when it changes the layout of the scoreboard (patch 10.3.0 added the map name at the top: the rows went
+    100 px right and 16 px up): their place is read on the picture, from the names."""
+    k = img.height / 1440
+    left, top = int(262 * k), int(280 * k)
+    try:
+        lines = ocr.read_words(img.crop((left, top, int(900 * k), int(1040 * k))).convert("RGB"), 2)
+    except Exception:
+        return 0, 0
+    return shift_of([((left + ln[0][1]) / k, (top + ln[0][2] + ln[0][4] / 2) / k, ln[0][0]) for ln in lines if ln])
+
+
 def _flat(img, cx, cy):
     """The 60x60 patch (at 1440p) centred on (cx, cy), in grey levels."""
     k = img.height / 1440
@@ -107,16 +135,17 @@ def diamond_match(img, cx, cy):
     return float((a * b).sum() / d) if d > 1e-6 else 0.0
 
 
-def row_state(img, i):
+def row_state(img, i, shift=(0, 0)):
     """'perks' (at least one perk drawn), 'empty' (the four slots are drawn but empty: a bot, or a player without perks) or 'hidden'."""
     k = img.height / 1440
-    cy = ROW_Y + ROW_STEP * i
+    cy = ROW_Y + ROW_STEP * i + shift[1]
+    xs = [x + shift[0] for x in PERKS_X]
     half = 26 * k
-    for x in PERKS_X:
+    for x in xs:
         g = np.asarray(img.crop((int(x * k - half), int((cy - 26) * k), int(x * k + half), int((cy + 26) * k))).convert("L"), dtype=float)
         if float(g.std()) >= FILLED:
             return "perks"
-    if sum(diamond_match(img, x, cy) >= EMPTY_MATCH for x in PERKS_X) >= 2:
+    if sum(diamond_match(img, x, cy) >= EMPTY_MATCH for x in xs) >= 2:
         return "empty"
     return "hidden"
 
@@ -128,7 +157,8 @@ def rows_revealed(img):
     back from spectating) has rows with nothing drawn on them. Once it is over, a row shows its perk diamonds: filled, or, for a bot or a
     player who brought no perk at all, empty outlines (and the squares of the add-ons). Both count as revealed; only a blank row does not.
     """
-    return [row_state(img, i) != "hidden" for i in range(5)]
+    shift = board_shift(img)
+    return [row_state(img, i, shift) != "hidden" for i in range(5)]
 
 
 def same_board(a, b):

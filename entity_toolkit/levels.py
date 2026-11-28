@@ -11,7 +11,7 @@ import time
 
 from PIL import Image, ImageOps
 
-from . import ocr, paths
+from . import auto, ocr, paths
 from .text import norm
 
 KINDS = ("killers", "survivors")
@@ -230,13 +230,14 @@ def _match_name(kind, name, cutoff=0.8):
 
 
 # ---------- reading the scoreboard ----------
-def read_badge(img, row):
+def read_badge(img, row, shift=(0, 0)):
     """Number in the level badge of scoreboard row `row` (0-4), or None.
 
     Windows OCR does not read an isolated digit: the digit is isolated in black on white and repeated three times side by side ("333"), and the first third is kept."""
     k = img.height / REF_H
-    c = (ROW0 + PITCH * row) * k
-    crop = img.crop((int(66 * k), int(c - 16 * k), int(94 * k), int(c + 16 * k)))
+    dx, dy = (v * img.height / 1440 for v in shift)  # (see auto.board_shift)
+    c = (ROW0 + PITCH * row) * k + dy
+    crop = img.crop((int(66 * k + dx), int(c - 16 * k), int(94 * k + dx), int(c + 16 * k)))
     g = ImageOps.autocontrast(crop.convert("L"))
     for thr in (170, 150, 190):
         b = g.point(lambda v, t=thr: 0 if v > t else 255).resize((g.width * 6, g.height * 6), Image.LANCZOS)
@@ -250,11 +251,12 @@ def read_badge(img, row):
     return None
 
 
-def read_name(img, row):
+def read_name(img, row, shift=(0, 0)):
     """Character name of scoreboard row `row` (the upper-case words at the start of the title line), or ''."""
     k = img.height / REF_H
-    c = (ROW0 + PITCH * row) * k
-    box = (int(200 * k), int(c - 58 * k), int(700 * k), int(c - 18 * k))
+    dx, dy = (v * img.height / 1440 for v in shift)
+    c = (ROW0 + PITCH * row) * k + dy
+    box = (int(200 * k + dx), int(c - 58 * k), int(700 * k + dx), int(c - 18 * k))
     lines = [ln for ln in ocr.read_words(img.crop(box), 3) if ln]
     if not lines:
         return ""
@@ -281,8 +283,9 @@ def sync_from_scoreboard(img, row, analyzer=None, log=print, dry=False):
     """Reads the name and level badge of your row and corrects levels.json when it differs. Returns a one-line report or None."""
     if row is None:
         return None
-    n = read_badge(img, row)
-    name = read_name(img, row)
+    shift = auto.board_shift(img)
+    n = read_badge(img, row, shift)
+    name = read_name(img, row, shift)
     log(f"Level read on your row: badge {n} · name '{name}'")
     if n is None or not name:
         return None
