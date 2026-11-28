@@ -757,16 +757,25 @@ class PatchCompleteness(unittest.TestCase):
         self.assertEqual(auto.shift_of(new), (100, -16))
         self.assertEqual(auto.shift_of([(386, 500, "SIENNA")]), (0, 0))
 
-    def test_the_map_of_the_scoreboard_wins_over_the_remembered_one(self):
+    def test_the_map_comes_from_the_players_menu_then_from_the_scoreboard(self):
+        import time
         from unittest import mock
         from entity_toolkit import nightlight, recognize
         found = recognize.match_map(["Harts orne Mall"], {"maps": ["Hartshorne Mall", "Coal Tower"], "realms": []})
         self.assertEqual(found["maps"][1], "Hartshorne Mall")
-        with mock.patch.object(recognize, "scoreboard_map", return_value="Hartshorne Mall"), mock.patch.object(nightlight, "recall_map") as old:
-            self.assertEqual(assistant.map_for_scoreboard(None)[0], "Hartshorne Mall")
-            old.assert_not_called()
-        with mock.patch.object(recognize, "scoreboard_map", return_value=None), mock.patch.object(nightlight, "recall_map", return_value=None):
-            self.assertIsNone(assistant.map_for_scoreboard(None)[0])
+        mem = {"map": "Coal Tower", "names": ["A", "B"], "ts": time.time()}
+
+        def pick(remembered, on_board, names):
+            with mock.patch.object(nightlight, "recall_map", return_value=remembered), mock.patch.object(recognize, "scoreboard_map", return_value=on_board), \
+                    mock.patch.object(assistant, "names_on_screen", return_value=set(names)):
+                return assistant.map_for_scoreboard(None)[0]
+
+        self.assertEqual(pick(mem, "Hartshorne Mall", "AB"), "Coal Tower")  # Tab pressed in this match
+        self.assertEqual(pick(None, "Hartshorne Mall", "AB"), "Hartshorne Mall")  # no Tab
+        self.assertEqual(pick(mem, "Hartshorne Mall", "CDE"), "Hartshorne Mall")  # another match
+        self.assertEqual(pick(mem, "Hartshorne Mall", ""), "Hartshorne Mall")  # cannot tell: the scoreboard is surer
+        self.assertEqual(pick(mem, None, ""), "Coal Tower")
+        self.assertIsNone(pick(mem, None, "CDE"))
 
     def test_general_perks_are_rated_too(self):
         from entity_toolkit.database import builds

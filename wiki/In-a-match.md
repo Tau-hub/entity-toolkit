@@ -29,7 +29,7 @@ The toolkit acts at **two moments** of a match: at the start, on the players men
 
 ![The end-of-match scoreboard sent to NightLight (player names and chat blurred)](https://raw.githubusercontent.com/Tau-hub/entity-toolkit/main/docs/images/scoreboard.jpg)
 
-**4. The match is uploaded to NightLight by itself** (if you set NightLight up). As soon as the scoreboard picture is good, a short blip sounds and a small *Uploading...* box appears at the top left of the game: **you can leave the scoreboard right away**, everything after that works on the picture already taken, and a last message tells you when the match is confirmed. It is sent with the map written at the top left of the scoreboard (or, if it cannot be read, the one from step 1), "Me" ticked on your name, everyone else set to Random, and confirmed, with no click from you. The match then appears in your NightLight history like any other upload. Same thing in both modes.
+**4. The match is uploaded to NightLight by itself** (if you set NightLight up). As soon as the scoreboard picture is good, a short blip sounds and a small *Uploading...* box appears at the top left of the game: **you can leave the scoreboard right away**, everything after that works on the picture already taken, and a last message tells you when the match is confirmed. It is sent with the map read in step 1 (or, if you did not press Tab, the one written at the top left of the scoreboard), "Me" ticked on your name, everyone else set to Random, and confirmed, with no click from you. The match then appears in your NightLight history like any other upload. Same thing in both modes.
 
 ![The result on NightLight: map filled in, you ticked as "Me", everyone else Random (player names blurred)](https://raw.githubusercontent.com/Tau-hub/entity-toolkit/main/docs/images/nightlight.jpg)
 
@@ -42,7 +42,7 @@ Choose **Hotkey** in Settings → *Hotkey or automatic* if you would rather deci
 | You are on… | Your capture key does this |
 |---|---|
 | The **players menu** (Tab), as survivor | Map remembered, allies' perks on the Live page, overlay drawn once you close the menu |
-| The **players menu**, as killer | Map remembered (only a fallback: the scoreboard shows it too, so you do not need to press Tab) |
+| The **players menu**, as killer | Map remembered (optional: without it, the map is read on the scoreboard) |
 | The game (menu closed), overlay shown | Nothing changes: the overlay stays (only the scoreboard or your clear key removes it) |
 | The game (menu closed), overlay removed | Overlay put back with the last perks read |
 | The **match scoreboard** | Overlay removed, screenshot sent to NightLight, match reviewed and confirmed, your character's level corrected |
