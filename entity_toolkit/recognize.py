@@ -36,12 +36,26 @@ def map_lists():
     return json.loads(paths.MAPS.read_text(encoding="utf8"))
 
 
+HEAD_BOX = (100, 64, 1100, 135)  # the map name above "MATCH SCOREBOARD" (px on a 1440-high screen, from the left)
+
+
 def recognize_map(img):
     """Reads the text at the bottom of the screen (Windows OCR) and matches it with the known maps / realms."""
     s = img.height / REF_H
     x0, y0, x1, y1 = MAP_BOX
-    lines = ocr.read_lines(img.crop((int(cx_of(img, x0)), int(y0 * s), int(cx_of(img, x1)), int(y1 * s))))
-    known = map_lists()
+    return match_map(ocr.read_lines(img.crop((int(cx_of(img, x0)), int(y0 * s), int(cx_of(img, x1)), int(y1 * s)))), map_lists())
+
+
+def scoreboard_map(img):
+    """The map written at the top left of the end-of-match scoreboard (since patch 10.3.0), or None."""
+    k = img.height / 1440
+    crop = img.crop(tuple(int(v * k) for v in HEAD_BOX)).convert("RGB")
+    found = match_map(ocr.read_lines(crop.resize((crop.width * 2, crop.height * 2), Image.LANCZOS)), map_lists())
+    return found["maps"][1] if found["maps"] else None
+
+
+def match_map(lines, known):
+    """The known map and realm closest to the text read: {"maps": (score, name) or None, "realms": ..., "ocr": lines}."""
 
     # the wiki uses British spelling (Theatre) while the game shows Theater: fuzzy matching absorbs the gap
     def best(names, text):

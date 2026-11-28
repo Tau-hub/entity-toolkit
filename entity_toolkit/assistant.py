@@ -5,7 +5,7 @@ Pressing the capture key (default Alt + Numpad 7, only when the game is running 
  - players menu ("PLAYERS" / "QUESTS"): the map is read and remembered (survivor or killer); as survivor the allies' perks are shown on the
    live page and drawn over the game's survivor list;
  - end-of-match scoreboard ("MATCH SCOREBOARD"): the screenshot is sent to NightLight, then "Me" is ticked on your name, the others are set to
-   Random, the remembered map is set and the review is confirmed;
+   Random, the map (written on the scoreboard, else remembered from the players menu) is set and the review is confirmed;
  - any other screen: the "not ok" sound; nothing is sent.
 The key never removes the overlay during a match: only the scoreboard (match over) or the clear key (default Alt + Numpad 8) does; a new players-menu press replaces it.
 """
@@ -16,6 +16,7 @@ import threading
 import time
 
 from . import analyzer as an, auto, captures, config, levels, nightlight, ocr, paths, review, sounds, winapi
+from . import recognize as rc
 from .log import log
 from .text import norm
 
@@ -49,6 +50,27 @@ def names_on_screen(img):
         if len(sur) >= 4 and any(difflib.SequenceMatcher(None, sur, t).ratio() >= 0.85 for t in words if len(t) >= 3):
             found.add(name)
     return found
+
+
+def map_for_scoreboard(img):
+    """(map to send with this scoreboard or None, where it comes from). The scoreboard writes it itself; the one remembered from the players
+    menu is only used when that cannot be read, and only if it belongs to the same match."""
+    try:
+        shown = rc.scoreboard_map(img)
+    except Exception as e:
+        shown = None
+        log(f"Map not read on the scoreboard: {e}")
+    if shown:
+        return shown, "written on the scoreboard"
+    mem = nightlight.recall_map()
+    if not mem:
+        return None, "not on the scoreboard, none remembered"
+    now = names_on_screen(img)
+    same = same_match(mem.get("names", []), now)
+    log(f"Survivors on the scoreboard: {sorted(now)} · remembered: {mem.get('names', [])} · same match: {same}")
+    if same is False or (same is None and time.time() - mem["ts"] > 20 * 60):
+        return None, "the remembered one comes from another match, or is too old to check"
+    return mem["map"], "remembered from the players menu"
 
 
 def same_match(mem_names, now_names):
@@ -339,18 +361,9 @@ class Assistant:
             # can be left now. Everything below works on this picture, never on the screen.
             sounds.beep("go")
             self.notify("Uploading...", 90)
-        mem = nightlight.recall_map()
-        map_name = mem["map"] if mem else None
-        if mem:
-            now = names_on_screen(img)
-            same = same_match(mem.get("names", []), now)
-            log(f"Survivors on the scoreboard: {sorted(now)} · remembered: {mem.get('names', [])} · same match: {same}")
-            if same is False or (same is None and time.time() - mem["ts"] > 20 * 60):
-                log("The remembered map comes from another match (or is too old to check): upload without a map")
-                self.say("Remembered map is from another match: uploading without a map")
-                map_name = None
+        map_name, source = map_for_scoreboard(img)
         dry = cfg["dry_run"] or not cfg["upload"]
-        log(f"Scoreboard · remembered map: {map_name or 'none'} · mode: {'dry run' if dry else 'real upload'}")
+        log(f"Scoreboard · map: {map_name or 'none'} ({source}) · mode: {'dry run' if dry else 'real upload'}")
         row = own_row(img, cfg["player"])
         log(f"Your row on the scoreboard: {row}")
         try:  # level of the character you played: levels.json is corrected from the badge on your row

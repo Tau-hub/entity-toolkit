@@ -757,6 +757,17 @@ class PatchCompleteness(unittest.TestCase):
         self.assertEqual(auto.shift_of(new), (100, -16))
         self.assertEqual(auto.shift_of([(386, 500, "SIENNA")]), (0, 0))
 
+    def test_the_map_of_the_scoreboard_wins_over_the_remembered_one(self):
+        from unittest import mock
+        from entity_toolkit import nightlight, recognize
+        found = recognize.match_map(["Harts orne Mall"], {"maps": ["Hartshorne Mall", "Coal Tower"], "realms": []})
+        self.assertEqual(found["maps"][1], "Hartshorne Mall")
+        with mock.patch.object(recognize, "scoreboard_map", return_value="Hartshorne Mall"), mock.patch.object(nightlight, "recall_map") as old:
+            self.assertEqual(assistant.map_for_scoreboard(None)[0], "Hartshorne Mall")
+            old.assert_not_called()
+        with mock.patch.object(recognize, "scoreboard_map", return_value=None), mock.patch.object(nightlight, "recall_map", return_value=None):
+            self.assertIsNone(assistant.map_for_scoreboard(None)[0])
+
     def test_general_perks_are_rated_too(self):
         from entity_toolkit.database import builds
         docs = {"1": {"name": "Resilience", "value": 966, "belongsTo": "Survivor"}, "2": {"name": "Lithe", "value": 800, "belongsTo": "Feng Min"}}

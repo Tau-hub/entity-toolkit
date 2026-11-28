@@ -15,6 +15,7 @@ Releases are made only when they are worth it for the people using the `.exe`: b
 - Setting *When the game is closed*: the window closes and the toolkit stays in the notification area (default), the toolkit quits, or everything is left as it is.
 
 ### Fixed
+- The map is read on the end-of-match scoreboard itself (written at its top left since patch 10.3.0): the upload has its map even when the players menu was never opened. The one read from the players menu is only a fallback.
 - Since patch 10.3.0 (which moved the rows of the scoreboard) the level of the character you played was no longer read, and bot rows could keep the scoreboard from being sent.
 - General perks (Resilience, Sloppy Butcher, Kindred...) had no rating and no statistics: they now get their own, like the others.
 - NightLight perk statistics were no longer read (the site now asks for a patch): they come from the newest patch with enough matches, and a failure is shown in Settings and tried again.
