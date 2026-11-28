@@ -11,6 +11,7 @@ _TMP = tempfile.mkdtemp(prefix="entity-toolkit-test-")
 os.environ["ENTITY_TOOLKIT_DATA"] = _TMP
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
+from unittest import mock
 from entity_toolkit import captures, database, assistant, levels, mybuilds, overlay, paths, perk_types, winapi  # noqa: E402
 
 
@@ -607,6 +608,12 @@ class Shrine(unittest.TestCase):
     def test_dates_are_read_as_utc(self):
         from entity_toolkit import shrine
         self.assertEqual(shrine._utc("1970-01-02T00:00:00"), 86400)
+
+    def test_a_perk_spelled_differently_by_the_shrine_is_found(self):
+        from entity_toolkit import shrine
+        perks = {"K": [{"name": "Hex: Blood Favour", "owner": "Blight", "note": 55}], "S": []}
+        rows = shrine.describe({"perks": [{"name": "Hex: Blood Favor"}, {"name": "Hex: Plaything"}]}, perks, {})
+        self.assertEqual([(r["name"], r["side"]) for r in rows], [("Hex: Blood Favour", "K"), ("Hex: Plaything", None)])
         self.assertEqual(shrine._utc("nonsense"), 0)
 
 
@@ -776,6 +783,18 @@ class PatchCompleteness(unittest.TestCase):
         self.assertEqual(pick(mem, "Hartshorne Mall", ""), "Hartshorne Mall")  # cannot tell: the scoreboard is surer
         self.assertEqual(pick(mem, None, ""), "Coal Tower")
         self.assertIsNone(pick(mem, None, "CDE"))
+
+    def test_a_taught_perk_keeps_its_owner_even_when_listed_as_general(self):
+        from entity_toolkit.database import perks
+        src = {"killers": [{"name": "The Blight", "short": "Blight", "teachables": [{"name": "Hex: Blood Favor", "score": 550}]}],
+               "general": [{"name": "Hex: Blood Favor", "score": 550}, {"name": "Whispers", "score": 600}]}
+        with tempfile.TemporaryDirectory() as d:
+            f = Path(d) / "k.json"
+            f.write_text(json.dumps(src), encoding="utf8")
+            data = {"perks": {"K": [{"name": "Hex: Blood Favour"}, {"name": "Whispers"}], "S": []}}
+            with mock.patch.object(paths, "KILLERS", f), mock.patch.object(paths, "SURVIVORS", Path(d) / "none.json"):
+                perks.enrich(data)
+        self.assertEqual([p.get("owner") for p in data["perks"]["K"]], ["Blight", None])
 
     def test_general_perks_are_rated_too(self):
         from entity_toolkit.database import builds

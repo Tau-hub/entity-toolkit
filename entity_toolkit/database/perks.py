@@ -172,7 +172,8 @@ def enrich(data):
         if not f.exists():
             continue
         src = json.loads(f.read_text(encoding="utf8"))
-        for ch in [*src["killers"], {"name": "", "teachables": src.get("general", [])}]:  # (the general perks have no owner)
+        # "general" is read first: it has no owner and may also list taught perks, whose own entry must then replace it
+        for ch in [{"name": "", "teachables": src.get("general", [])}, *src["killers"]]:
             for t in ch["teachables"]:
                 nl = t.get("nl") or {}
                 alt = " ".join(dict.fromkeys([ch["name"], ch.get("short", ""), *ch.get("aliases", [])]))

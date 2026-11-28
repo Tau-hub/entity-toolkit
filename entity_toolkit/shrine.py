@@ -4,6 +4,7 @@ The list comes from NightLight's public API (one small request when the week cha
 compared with your levels: a perk whose character you have not levelled yet is one you do not have, and the Shrine is the cheap way to get it.
 """
 import calendar
+import difflib
 import json
 import threading
 import time
@@ -73,7 +74,9 @@ def describe(shrine, perks, lv):
     index = {_key(p["name"]): (side, p) for side in ("K", "S") for p in perks.get(side, [])}
     out = []
     for s in shrine["perks"]:
-        side, p = index.get(_key(s["name"]), (None, {}))
+        # NightLight does not always spell a perk as the wiki does ("Blood Favor" / "Blood Favour"): the closest name, when very close
+        near = difflib.get_close_matches(_key(s["name"]), list(index), n=1, cutoff=0.92)
+        side, p = index.get(near[0] if near else "", (None, {}))
         kind = {"K": "killers", "S": "survivors"}.get(side)
         owner = p.get("owner") or ""
         level = int((lv.get(kind) or {}).get(owner, 0) or 0) if kind and owner else 0

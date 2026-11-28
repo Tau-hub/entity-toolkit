@@ -157,7 +157,8 @@ def parse_perk_docs(page):
 
 
 def general_perks(docs, side, pool):
-    """The perks of one side ("Killer" or "Survivor") that no character teaches: rated by Otzdarva too, with NightLight's numbers."""
+    """All the rated perks of one side ("Killer" or "Survivor"), with NightLight's numbers: this is how the perks that no character teaches
+    get their rating (Otzdarva's "belongsTo" is the side, for every perk)."""
     out = []
     for d in docs.values():
         if d.get("belongsTo") != side or not d.get("value"):
