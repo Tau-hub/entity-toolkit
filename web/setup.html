@@ -102,6 +102,7 @@
     <div class="row"><button class="sec" id="bLogin">Sign in to NightLight…</button><span class="chip" id="seChip"></span><span class="msg" id="loMsg"></span></div>
     <div class="row"><label><input type="checkbox" id="oUpload"> Send the scoreboard to NightLight (when I press the key on it, or by itself in automatic mode)</label></div>
     <div class="row"><label><input type="checkbox" id="oDry"> Dry run: save the screenshot but never send it</label></div>
+    <div class="row"><label><input type="checkbox" id="oFix"> Fill in what NightLight did not recognise: a character (read on my screenshot), an unknown end status (set to “Disconnected”)</label></div>
   </section>
 
   <section class="step" id="s4">
@@ -241,7 +242,7 @@ async function refresh() {
   if (!formLoaded) {
     formLoaded = true;
     $("player").value = s.config.player;
-    $("oUpload").checked = s.config.upload; $("oDry").checked = s.config.dry_run;
+    $("oUpload").checked = s.config.upload; $("oDry").checked = s.config.dry_run; $("oFix").checked = s.config.fix_unknown !== false;
     $("oOverlay").checked = s.config.overlay; $("oAutoMode").checked = !!s.config.auto; $("oKeyMode").checked = !s.config.auto; $("oHover").checked = s.config.perk_hover; $("oSounds").checked = s.config.sounds; $("oNotice").checked = s.config.notice !== false;
     $("oAuto").checked = s.autostart; $("oOpen").checked = s.config.open_browser; $("oWindow").checked = s.config.window; $("oClose").value = s.config.close_action || "ask"; $("oGameClose").value = s.config.game_close || "tray"; $("oTray").checked = s.config.tray; $("oVer").checked = s.config.check_version; $("oUpd").value = s.config.update_install || "ask"; $("oFirst").checked = s.config.first_download; $("oPatch").checked = s.config.update_on_patch; $("oShrine").checked = s.config.shrine;
     const v = s.version;
@@ -318,10 +319,10 @@ function said(text, bad) {
   clearTimeout(savedTimer); savedTimer = setTimeout(() => { el.className = ""; }, bad ? 6000 : 1600);
 }
 async function saveOpts() {
-  const r = await post("/api/config", { upload: $("oUpload").checked, dry_run: $("oDry").checked, overlay: $("oOverlay").checked, auto: $("oAutoMode").checked, perk_hover: $("oHover").checked, sounds: $("oSounds").checked, notice: $("oNotice").checked, open_browser: $("oOpen").checked, window: $("oWindow").checked, close_action: $("oClose").value, game_close: $("oGameClose").value, tray: $("oTray").checked, check_version: $("oVer").checked, update_install: $("oUpd").value, first_download: $("oFirst").checked, update_on_patch: $("oPatch").checked, shrine: $("oShrine").checked, auto_update_days: +$("oDays").value, keep_captures: Math.max(0, parseInt($("kKeep").value, 10) || 0), capture_key: $("kCap").value.trim(), clear_key: $("kClr").value.trim() });
+  const r = await post("/api/config", { upload: $("oUpload").checked, dry_run: $("oDry").checked, fix_unknown: $("oFix").checked, overlay: $("oOverlay").checked, auto: $("oAutoMode").checked, perk_hover: $("oHover").checked, sounds: $("oSounds").checked, notice: $("oNotice").checked, open_browser: $("oOpen").checked, window: $("oWindow").checked, close_action: $("oClose").value, game_close: $("oGameClose").value, tray: $("oTray").checked, check_version: $("oVer").checked, update_install: $("oUpd").value, first_download: $("oFirst").checked, update_on_patch: $("oPatch").checked, shrine: $("oShrine").checked, auto_update_days: +$("oDays").value, keep_captures: Math.max(0, parseInt($("kKeep").value, 10) || 0), capture_key: $("kCap").value.trim(), clear_key: $("kClr").value.trim() });
   said(r.error ? "Not saved: " + r.error : "Saved ✓", !!r.error);
 }
-for (const id of ["oKeyMode", "oAutoMode", "oUpload", "oDry", "oOverlay", "oHover", "oSounds", "oOpen", "oWindow", "oClose", "oGameClose", "oUpd", "oFirst", "oPatch", "oTray", "oVer", "oShrine", "oDays", "kKeep", "kCap", "kClr"]) $(id).addEventListener("change", saveOpts);
+for (const id of ["oKeyMode", "oAutoMode", "oUpload", "oDry", "oFix", "oOverlay", "oHover", "oSounds", "oOpen", "oWindow", "oClose", "oGameClose", "oUpd", "oFirst", "oPatch", "oTray", "oVer", "oShrine", "oDays", "kKeep", "kCap", "kClr"]) $(id).addEventListener("change", saveOpts);
 window.addEventListener("et-show", () => refresh());  // the shell re-shows this page: refresh its data
 mountScan($("scanMount"), { onDone: () => refresh() });
 refresh();

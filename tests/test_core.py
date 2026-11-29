@@ -796,6 +796,16 @@ class PatchCompleteness(unittest.TestCase):
                 perks.enrich(data)
         self.assertEqual([p.get("owner") for p in data["perks"]["K"]], ["Blight", None])
 
+    def test_what_nightlight_did_not_recognise(self):
+        from entity_toolkit import review
+        options = [["-2", "Unrecognised"], ["10450", "The Terrifier"], ["10350", "The Unknown"], ["10", "Dwight Fairfield"]]
+        self.assertEqual(review.pick_character("THE TERRIFIER", options), (10450, "The Terrifier"))
+        self.assertIsNone(review.pick_character("THE BRAND NEW ONE", options))
+        self.assertIsNone(review.pick_character("", options))
+        players = [{"character_id": 10, "outcome": -2, "killer": False}, {"character_id": 10, "outcome": 5, "killer": False},
+                   {"character_id": -2, "outcome": -2, "killer": True}]
+        self.assertEqual(review.unrecognised(players), ([2], [0]))
+
     def test_general_perks_are_rated_too(self):
         from entity_toolkit.database import builds
         docs = {"1": {"name": "Resilience", "value": 966, "belongsTo": "Survivor"}, "2": {"name": "Lithe", "value": 800, "belongsTo": "Feng Min"}}

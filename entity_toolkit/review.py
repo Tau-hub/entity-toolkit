@@ -15,6 +15,10 @@ from . import paths, winapi
 from .text import norm
 
 
+UNKNOWN = -2        # NightLight's value for what it did not recognise (character, end status)
+DISCONNECTED = 4    # NightLight's id of the "Disconnected" end status
+
+
 class NotLoggedIn(Exception):
     pass
 
@@ -34,6 +38,60 @@ def map_id(name):
         return exact[0]
     best = difflib.get_close_matches(n, [norm(v) for v in maps.values()], n=1, cutoff=0.85)
     return next((int(i) for i, v in maps.items() if best and norm(v) == best[0]), None)
+
+
+def pick_character(name, options):
+    """(id, label) of the character written `name` on the scoreboard among NightLight's `options` [(id, label)], or None."""
+    known = {norm(label): (int(i), label) for i, label in options if int(i) > 0}
+    best = difflib.get_close_matches(norm(name), list(known), n=1, cutoff=0.88)
+    return known[best[0]] if best else None
+
+
+def unrecognised(players):
+    """(rows whose character, rows whose end status) NightLight did not recognise. The killer has no status to fill."""
+    return ([i for i, p in enumerate(players) if p.get("character_id") == UNKNOWN],
+            [i for i, p in enumerate(players) if p.get("outcome") == UNKNOWN and not p.get("killer")])
+
+
+def _patch(page, match_id, field, body):
+    """HTTP status of a correction sent from the page itself (your session), as the site's own editor does."""
+    return page.evaluate(
+        """async ([id, field, body]) => { const r = await fetch('/api/v1/match/' + id + '/' + field, {method: 'PATCH', credentials: 'include',
+            headers: {Accept: 'application/json', 'Content-Type': 'application/json'}, body: JSON.stringify(body)}); return r.status; }""",
+        [match_id, field, body],
+    )
+
+
+def fix_unknown(page, match_id, names, log=print):
+    """Fills what NightLight did not recognise: the character, read on your screenshot (`names`, one per row), and the end status,
+    which is the disconnect flag it does not know yet. What it did recognise is never touched. Returns the corrections made."""
+    data = page.evaluate(
+        """async (id) => (await (await fetch('/api/v1/match/' + id, {credentials: 'include', headers: {Accept: 'application/json'}})).json()).data""",
+        match_id,
+    )
+    characters, flags = unrecognised(data["players"])
+    done = []
+    for i in flags:
+        st = _patch(page, match_id, "status", {"player_id": i, "status": DISCONNECTED})
+        log(f"Row {i}: end status not recognised -> Disconnected (HTTP {st})")
+        if st == 200:
+            done.append("Disconnected")
+    if characters:
+        page.goto(f"https://nightlight.gg/match/{match_id}", timeout=90000)  # its editor holds the list of characters and their ids
+        for i in characters:
+            name = names[i] if i < len(names) else ""
+            page.click(f"#dp_CH-{i}", timeout=60000)
+            page.wait_for_timeout(900)
+            options = page.evaluate("() => [...document.querySelector('#match_icon_editor_input').options].map(o => [o.value, o.text])")
+            found = pick_character(name, options) if name else None
+            if not found:
+                log(f"Row {i}: character not recognised by NightLight, and '{name}' is not in its list: choose it by hand")
+                continue
+            st = _patch(page, match_id, "character", {"player_id": i, "character_id": found[0]})
+            log(f"Row {i}: character not recognised -> {found[1]} (HTTP {st})")
+            if st == 200:
+                done.append(found[1])
+    return done
 
 
 def _give_focus_back(hwnd, stop):
@@ -108,8 +166,9 @@ def _groups(page):
     )
 
 
-def review_match(url, pseudo, map_name=None, log=print, row=None, focus_hwnd=None):
-    """Opens the upload page, waits for recognition, ticks 'Me' on your row and everybody else 'Random', sets the map, then 'Confirm'."""
+def review_match(url, pseudo, map_name=None, log=print, row=None, focus_hwnd=None, names=None):
+    """Opens the upload page, waits for recognition, ticks 'Me' on your row and everybody else 'Random', sets the map, then 'Confirm'.
+    With `names` (the character written on each row of the screenshot), what NightLight did not recognise is then filled in."""
     match_id = re.search(r"/(?:upload|review/one|match)/(\d+)", url).group(1)
     stop = threading.Event()
     if focus_hwnd:
@@ -162,11 +221,7 @@ def review_match(url, pseudo, map_name=None, log=print, row=None, focus_hwnd=Non
             if map_name:
                 mid = map_id(map_name)
                 if mid:
-                    st = page.evaluate(
-                        """async ([id, mid]) => { const r = await fetch('/api/v1/match/' + id + '/map', {method: 'PATCH', credentials: 'include',
-                            headers: {Accept: 'application/json', 'Content-Type': 'application/json'}, body: JSON.stringify({map_id: mid})}); return r.status; }""",
-                        [match_id, mid],
-                    )
+                    st = _patch(page, match_id, "map", {"map_id": mid})
                     info["map"] = map_name if st in (200, 400) else None  # 400 "No change": the map is already right
                     if st not in (200, 400):
                         log(f"Map not saved (HTTP {st}).")
@@ -180,6 +235,11 @@ def review_match(url, pseudo, map_name=None, log=print, row=None, focus_hwnd=Non
             if body.get("status") != "success":
                 raise ReviewError(body.get("error", {}).get("message", "Validation refused"))
             info["validated"] = True
+            if names is not None:
+                try:  # the match is already confirmed: a failure here only leaves it for you to complete
+                    info["fixed"] = fix_unknown(page, match_id, names, log)
+                except Exception as e:
+                    log(f"Unrecognised items not filled in, do it on NightLight: {e}")
             return info
         finally:
             ctx.close()

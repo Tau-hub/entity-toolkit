@@ -392,8 +392,14 @@ class Assistant:
         self.last_upload = time.time()
         log(f"Upload OK: {info['url']}")
         self.say("Reviewing the match on NightLight...")
+        names = None
+        if cfg.get("fix_unknown", True):
+            try:  # what NightLight does not recognise is filled in from the picture itself
+                names = levels.read_names(img)
+            except Exception as e:
+                log(f"Character names not read: {e}")
         try:
-            r = review.review_match(info["url"], cfg["player"], map_name, log=log, row=row, focus_hwnd=self.hwnd)
+            r = review.review_match(info["url"], cfg["player"], map_name, log=log, row=row, focus_hwnd=self.hwnd, names=names)
         except review.NotLoggedIn as e:
             log(f"NightLight session missing: {e}")
             sounds.beep(False)

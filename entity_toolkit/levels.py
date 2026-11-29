@@ -269,6 +269,12 @@ def read_name(img, row, shift=(0, 0)):
     return " ".join(out)
 
 
+def read_names(img):
+    """Character name written on each of the five rows of the scoreboard ('' when not read)."""
+    shift = auto.board_shift(img)
+    return [read_name(img, i, shift) for i in range(5)]
+
+
 def _closest(name, keys):
     n = norm(name.upper().removeprefix("THE "))
     best, score = None, 0

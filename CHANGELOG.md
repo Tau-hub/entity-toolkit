@@ -7,6 +7,7 @@ Releases are made only when they are worth it for the people using the `.exe`: b
 ## [Unreleased]
 
 ### Added
+- NightLight upload: what NightLight does not recognise is filled in after the review, so the match is complete: a character (such as a killer just released) is read on your screenshot, and an unknown end status is set to "Disconnected". Setting in Settings, on by default.
 - The patch is also looked at each time the game starts; content only on the PTB is left out of the database.
 - The new content announced by the patch notes (killer, survivor, perks, map) is checked after every update; what is missing is shown in Settings and tried again every few hours.
 - Updates report the perks whose text or numbers changed, and the last news stays visible after a later update that finds nothing.
