@@ -67,10 +67,10 @@
     <h2><span class="n">2</span>The data<button class="act" id="bUpdate" style="margin-left:auto">Update database</button></h2>
     <p id="seedMsg"></p>
     <p>Perk names, descriptions and icons (DbD wiki), map names, Otzdarva's builds and tier list, and NightLight's community stats. A copy comes with the toolkit, so there is nothing to wait for; it is then kept current on your PC, in the <code>data</code> folder. The lists and texts are read again at each update, and only the icons you do not have yet are downloaded.</p>
+    <div id="news" style="display:none"></div>
     <div class="db" id="db"></div>
     <p id="patchInfo"></p>
     <div class="msg" id="upMsg"></div>
-    <div id="news" style="display:none"></div>
     <div id="log"></div>
   </section>
 
@@ -260,7 +260,7 @@ async function refresh() {
   const day = (t) => new Date(t * 1000).toLocaleDateString();
   const all = Object.values(s.db.installed).every(Boolean);
   $("seedMsg").innerHTML = s.db.running ? "" : all
-    ? `<b>Ready:</b> you have the data of ${day(s.last_update)}` + (s.db_patch ? `, for game patch ${s.db_patch}` : "") + (s.seed && s.seed.date >= s.last_update ? " (the copy that came with this version)" : "") + ". It is refreshed by itself when the game gets a new patch; “Update database” does it now."
+    ? `<b>Ready:</b> you have the data of ${day(s.last_update)} at ${new Date(s.last_update * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}` + (s.db_patch ? `, for game patch ${s.db_patch}` : "") + (s.seed && s.seed.date >= s.last_update ? " (the copy that came with this version)" : "") + ". It is refreshed by itself when the game gets a new patch; “Update database” does it now."
     : s.seed ? "The data that comes with the toolkit is being installed…" : "<b>No data yet:</b> the first download starts by itself (a few minutes) and goes on in the background.";
   showStep(wiz);
   const pi = $("patchInfo");

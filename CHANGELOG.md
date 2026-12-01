@@ -8,6 +8,7 @@ Releases are made only when they are worth it for the people using the `.exe`: b
 
 ### Added
 - A game patch is now visible: a Windows notification when it starts updating the database and when it is done, and a line under the page buttons (progress, then what changed, with a link to the Steam patch notes). Setting in Settings, on by default. The patch is also looked for a few seconds after start (it waited a minute) and as soon as the game is launched.
+- Pages already open follow a database update: Settings shows it step by step, with what it brought at the top of "The data", and the other pages reload their data.
 - NightLight upload: what NightLight does not recognise is filled in after the review, so the match is complete: a character (such as a killer just released) is read on your screenshot, and an unknown end status is set to "Disconnected". Setting in Settings, on by default.
 - The patch is also looked at each time the game starts; content only on the PTB is left out of the database.
 - The new content announced by the patch notes (killer, survivor, perks, map) is checked after every update; what is missing is shown in Settings and tried again every few hours.

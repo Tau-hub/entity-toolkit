@@ -142,7 +142,24 @@ $patch.addEventListener("click", (e) => {
   try { localStorage.setItem("et-patch-seen", b.dataset.p); } catch (e2) {}
   $patch.hidden = true;
 });
-async function loadState() { try { shell = await window.ET_STATE; setupDone = shell.setup_done; } catch (e) {} drawBar(lastHref); offerUpdate(); patchLine(); }
+// The database changed while pages were open: they must not keep showing the old data.
+const RELOADABLE = new Set([...STATIC, "tierlist.html", "buildmaker.html"]);  // they read their data once
+let dbSeen = null;
+function followDb() {
+  const u = shell.update || {}, now = { running: !!u.running, finished: u.finished || 0 };
+  const was = dbSeen; dbSeen = now;
+  if (!was || (was.running === now.running && was.finished === now.finished)) return;
+  const f = current && frames[current];
+  if (f && current === "setup.html") f.el.contentWindow.dispatchEvent(new Event("et-show"));  // follows the update step by step
+  if (now.running || !now.finished || was.finished === now.finished) return;
+  for (const [file, x] of Object.entries(frames)) {
+    if (file === "live.html" || file === "setup.html") continue;
+    if (file !== current && RELOADABLE.has(file)) { x.el.remove(); delete frames[file]; }  // built again when opened
+    else if (STATIC.has(file) || file === "tierlist.html") x.el.contentWindow.location.reload();
+    else if (!RELOADABLE.has(file)) x.el.contentWindow.dispatchEvent(new Event("et-show"));  // (the build being created is left alone)
+  }
+}
+async function loadState() { try { shell = await window.ET_STATE; setupDone = shell.setup_done; } catch (e) {} drawBar(lastHref); offerUpdate(); patchLine(); followDb(); }
 setInterval(() => window.etShell && window.etShell.refreshState(), 20000);
 const $bar = document.getElementById("bar"), $frames = document.getElementById("frames");
 
