@@ -1,6 +1,6 @@
 pillow>=13.0.0
 numpy>=1.26
-opencv-python>=4.9
+opencv-python>=5.1.0.95
 mss>=9
 requests>=2.31
 beautifulsoup4>=4.15.0
