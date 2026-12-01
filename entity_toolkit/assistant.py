@@ -274,6 +274,7 @@ class Assistant:
         else:
             sounds.beep(False)
             self.say("Screen not recognised (neither the players menu nor the scoreboard)")
+            self.notify("Screen not recognised", 5)
             paths.DEBUG.mkdir(parents=True, exist_ok=True)
             f = paths.DEBUG / (time.strftime("%Y%m%d_%H%M%S") + "_unknown.jpg")
             img.convert("RGB").save(f, quality=85)
@@ -320,6 +321,7 @@ class Assistant:
                 log("Names unreadable on this press: the overlay of the same match is kept")
                 self.overlay.watch(prev, me, lambda: winapi.grab_game_monitor(self.hwnd), self.hwnd, menu)
                 sounds.beep(False)
+                self.notify("Allies not read: perks of the previous reading kept", 6)
                 return
             self.hub.result(res)
             self.last_menu = (res["allies"], res.get("me_row", 0), img, time.time())
@@ -338,7 +340,15 @@ class Assistant:
             mem["names"] = names
             paths.LAST_MATCH.write_text(json.dumps(mem, ensure_ascii=False), encoding="utf8")
             log(f"Survivors spotted to recognise the match: {names}")
-        sounds.beep(bool(mem) and (bool(allies) or not survivor_view))  # survivor: map + allies read; killer: map read
+        ok = bool(mem) and (bool(allies) or not survivor_view)
+        sounds.beep(ok)  # survivor: map + allies read; killer: map read
+        # same small box as "Uploading...": what was recognised (the perks have their own overlay, so only a problem is told about them)
+        if ok:
+            self.notify(f"Map recognised: {mem['map']}", 4)
+        elif mem:
+            self.notify(f"Map recognised: {mem['map']} · allies not read", 6)
+        else:
+            self.notify("Map not recognised" + ("" if allies or not survivor_view else " · allies not read"), 6)
 
     # ----- end scoreboard -----
     def on_end(self, img, quiet=False):
@@ -353,11 +363,13 @@ class Assistant:
                 log(f"Level update failed: {e}")
             nightlight.forget_map()
             self.say("Match over: perks removed (NightLight upload is off)")
+            self.notify("Match over: perks removed", 4)
             return
         if COOLDOWN and time.time() - self.last_upload < COOLDOWN:
             log(f"Scoreboard ignored: last upload {time.time() - self.last_upload:.0f} s ago (< {COOLDOWN} s)")
             sounds.beep(False)
             self.say("Scoreboard already sent less than 2 minutes ago")
+            self.notify("Scoreboard already sent less than 2 minutes ago", 5)
             return
         if not (cfg["dry_run"] or not cfg["upload"]) and nightlight.have_token():
             # this picture is good and goes to NightLight: tell it at once (a short blip and a message over the game), so that the scoreboard
@@ -366,6 +378,8 @@ class Assistant:
             self.notify("Uploading...", 90)
         map_name, source = map_for_scoreboard(img)
         dry = cfg["dry_run"] or not cfg["upload"]
+        if not dry and nightlight.have_token():  # the "Uploading..." box stays up, now with the map that goes with it
+            self.notify(f"Uploading... · map: {map_name}" if map_name else "Uploading... · no map", 90)
         log(f"Scoreboard · map: {map_name or 'none'} ({source}) · mode: {'dry run' if dry else 'real upload'}")
         row = own_row(img, cfg["player"])
         log(f"Your row on the scoreboard: {row}")
@@ -376,11 +390,13 @@ class Assistant:
         if dry:
             info = nightlight.upload(img, send=False)
             self.say(f"DRY RUN: scoreboard saved, map {map_name or 'unknown'}")
+            self.notify(f"Scoreboard saved (dry run) · map: {map_name or 'none'}", 5)
             log(f"DRY RUN: {info}")
             return
         if not nightlight.have_token():
             sounds.beep(False)
             self.say("No NightLight API token: open the Setup page")
+            self.notify("No NightLight token (see Settings)", 8)
             log("No NightLight API token (data/nightlight_token.txt)")
             return
         self.say("Sending to NightLight...")
@@ -392,6 +408,7 @@ class Assistant:
         self.last_upload = time.time()
         log(f"Upload OK: {info['url']}")
         self.say("Reviewing the match on NightLight...")
+        self.notify("Uploaded · setting the map and the player...", 90)
         names = None
         if cfg.get("fix_unknown", True):
             try:  # what NightLight does not recognise is filled in from the picture itself
@@ -415,7 +432,7 @@ class Assistant:
             return
         nightlight.forget_map()  # the map must not be reused for the next match
         sounds.beep(True)
-        self.notify("Uploaded", 3)
+        self.notify(f"Uploaded · map: {r['map']}" if r.get("map") else "Uploaded · map not set", 4)
         self.say(f"Match confirmed on NightLight · map: {r['map'] or 'not set'}")
         log(f"Match confirmed: {r}")
 
@@ -467,6 +484,7 @@ def run(hub, ast, stop_with_game=True):
             log("ERROR:\n" + traceback.format_exc())
             sounds.beep(False)
             hub.status(f"Error: {e}")
+            ast.notify("Error: see the log", 8)
         finally:
             ast.busy.release()
 

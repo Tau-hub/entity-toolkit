@@ -7,6 +7,7 @@ Releases are made only when they are worth it for the people using the `.exe`: b
 ## [Unreleased]
 
 ### Added
+- The small box at the top left of the game now also tells what was recognised on the players menu (map, allies not read), an unrecognised screen, the map sent with the upload and errors. Same setting as before.
 - A game patch is now visible: a Windows notification when it starts updating the database and when it is done, and a line under the page buttons (progress, then what changed, with a link to the Steam patch notes). Setting in Settings, on by default. The patch is also looked for a few seconds after start (it waited a minute) and as soon as the game is launched.
 - Pages already open follow a database update: Settings shows it step by step, with what it brought at the top of "The data", and the other pages reload their data.
 - NightLight upload: what NightLight does not recognise is filled in after the review, so the match is complete: a character (such as a killer just released) is read on your screenshot, and an unknown end status is set to "Disconnected". Setting in Settings, on by default.
