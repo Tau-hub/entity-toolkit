@@ -23,6 +23,7 @@ STEPS = [
 
 STATE = {"running": False, "step": None, "steps": {}, "log": [], "finished": None, "changes": [], "missing": [], "trigger": None, "todo": []}
 ON_FINISH = []  # callbacks run after every update (the running program reloads what it keeps in memory)
+ON_PATCH = []   # callbacks run with the patch number when a new game patch is seen, before the database is refreshed for it
 _lock = threading.Lock()
 
 
@@ -59,6 +60,18 @@ def news():
         return json.loads((paths.DATA / "updates.json").read_text(encoding="utf8"))
     except Exception:
         return None
+
+
+def patch_state():
+    """What the pages say about the game's patch: the live one, the one the database is for, the running update and what it brought."""
+    from . import patch
+    info, cfg, last = patch.load() or {}, config.load(), news()
+    with _lock:
+        running, step, todo = STATE["running"], STATE["step"], list(STATE["todo"])
+    done = cfg.get("db_patch") or ""
+    return {"live": info.get("live") or "", "title": info.get("title") or "", "date": info.get("date"), "db": done, "running": running,
+            "step": dict(STEPS).get(step, ""), "index": todo.index(step) + 1 if step in todo else 0, "total": len(todo),
+            "lines": last["lines"] if last and last.get("patch") == done else []}
 
 
 def check_complete():
@@ -220,7 +233,7 @@ def start_auto_update(log=_log):
                 run(trigger="automatic")
         except Exception:
             log(traceback.format_exc())
-        time.sleep(56)  # let the program start (and a match begin) before doing anything else
+        time.sleep(2)  # let the program start; the patch is looked at right away, one small request
         looked_at, checked = 0.0, False
         while True:
             try:
@@ -233,12 +246,15 @@ def start_auto_update(log=_log):
                         check_complete()
                         checked, cfg = True, config.load()
                     live, now = None, time.time()  # wall clock: it also moves while the computer sleeps
-                    if cfg.get("update_on_patch") and (LOOK_NOW.is_set() or now - looked_at >= PATCH_EVERY):
-                        LOOK_NOW.clear()
+                    asked = LOOK_NOW.is_set()
+                    LOOK_NOW.clear()
+                    if cfg.get("update_on_patch") and (asked or now - looked_at >= PATCH_EVERY):
                         live, looked_at = patch.latest()[0], now
                     action = next_action(now, cfg, live, patch.load(), due())
                     if action == "patch":
                         log(f"The game is now on patch {live} (the database is for {cfg.get('db_patch') or (patch.load() or {}).get('live')}): refreshing it in the background")
+                        for cb in ON_PATCH:
+                            cb(live)
                     elif action == "missing":
                         log("Still missing from the database: " + ", ".join(cfg["db_missing"]) + ". Trying again")
                     elif action == "age":
@@ -248,5 +264,5 @@ def start_auto_update(log=_log):
             except Exception as e:
                 log(f"Automatic database check skipped: {e}")
                 looked_at = time.time() - PATCH_EVERY + 600  # no network (just woken up?): again in ten minutes
-            time.sleep(60)
+            LOOK_NOW.wait(60)  # a game launch is looked at at once
     threading.Thread(target=loop, daemon=True, name="auto-update").start()

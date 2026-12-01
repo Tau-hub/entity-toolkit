@@ -237,6 +237,7 @@ def make_handler(hub):
             if path == "/api/shell":
                 st = database.STATE
                 return self._json({"setup_done": setup_done(), "version": version.info(), "shrine": shrine.summary(),
+                                   "patch": database.patch_state() if config.load().get("patch_notice", True) else None,
                                    "update": {"running": st["running"], "finished": st["finished"], "changes": len(st["changes"])}})
             if path == "/api/setup":
                 lv = levels.load()

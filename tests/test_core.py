@@ -796,6 +796,15 @@ class PatchCompleteness(unittest.TestCase):
                 perks.enrich(data)
         self.assertEqual([p.get("owner") for p in data["perks"]["K"]], ["Blight", None])
 
+    def test_the_patch_line_of_the_pages(self):
+        from entity_toolkit import config, database
+        from entity_toolkit.database import patch
+        with mock.patch.object(patch, "load", return_value={"live": "10.3.1", "title": "Bugfix", "date": 1}), \
+                mock.patch.object(config, "load", return_value={"db_patch": "10.3.1"}), \
+                mock.patch.object(database, "news", return_value={"patch": "10.3.0", "lines": ["old"]}):
+            s = database.patch_state()
+        self.assertEqual((s["live"], s["db"], s["lines"], s["running"]), ("10.3.1", "10.3.1", [], False))
+
     def test_what_nightlight_did_not_recognise(self):
         from entity_toolkit import review
         options = [["-2", "Unrecognised"], ["10450", "The Terrifier"], ["10350", "The Unknown"], ["10", "Dwight Fairfield"]]

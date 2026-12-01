@@ -8,6 +8,9 @@
   html, body { height:100%; }
   body { display:flex; flex-direction:column; min-height:0; height:100vh; overflow:hidden; }
   #bar { flex:none; width:100%; padding-bottom:6px; }
+  #patchBar { flex:none; display:flex; gap:12px; align-items:center; justify-content:center; padding:5px 16px; font-size:13px; color:var(--muted); border-bottom:1px solid var(--border); }
+  #patchBar[hidden] { display:none; } #patchBar b { color:var(--gold); font-weight:600; } #patchBar a { color:var(--text); white-space:nowrap; }
+  #patchBar button { background:none; border:0; color:var(--muted); font:inherit; font-size:16px; cursor:pointer; padding:0 4px; }
   #frames { flex:1; min-height:0; position:relative; }
   #frames iframe { position:absolute; inset:0; width:100%; height:100%; border:0; background:transparent; }
   #frames iframe[hidden] { display:none; }
@@ -25,6 +28,7 @@
 <body>
 <script src="nav.js"></script>
 <div id="bar" class="topbar"></div>
+<div id="patchBar" role="status" hidden></div>
 <div id="frames"></div>
 <div id="closeAsk"><div class="box">
   <h2>Close Entity Toolkit?</h2>
@@ -113,7 +117,32 @@ $up.addEventListener("click", async (e) => {
     catch (e2) { document.getElementById("upMsg").textContent = "Restarting…"; setTimeout(() => location.reload(), 9000); clearInterval(upPoll); }
   }, 1000);
 });
-async function loadState() { try { shell = await window.ET_STATE; setupDone = shell.setup_done; } catch (e) {} drawBar(lastHref); offerUpdate(); }
+// The game's patch: the update of the database while it runs, then what it brought (until closed).
+const $patch = document.getElementById("patchBar");
+let patchPoll = 0;
+function patchLine() {
+  const p = shell.patch;
+  let seenPatch = ""; try { seenPatch = localStorage.getItem("et-patch-seen") || ""; } catch (e) {}
+  const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;");
+  const notes = '<a href="https://store.steampowered.com/news/app/381210" target="_blank" rel="noopener">Patch notes</a>';
+  let html = "";
+  if (p && p.running) html = `<span><b>Updating the database…</b> game patch ${esc(p.live || "?")}${p.index ? ` · step ${p.index} of ${p.total}: ${esc(p.step)}` : ""}</span>`;
+  else if (p && p.live && p.db && p.live !== p.db) html = `<span><b>Patch ${esc(p.live)} is out</b> · the database is still for ${esc(p.db)} (“Update database” in Settings)</span>${notes}`;
+  else if (p && p.db && p.db !== seenPatch) {
+    const day = p.date && p.live === p.db ? " (" + new Date(p.date * 1000).toLocaleDateString() + ")" : "";
+    html = `<span><b>Database up to date for patch ${esc(p.db)}</b>${day} · ${p.lines.length ? esc(p.lines.join(" · ")) : "no new or changed content"}</span>${notes}<button title="Close" data-p="${esc(p.db)}">×</button>`;
+  }
+  if ($patch.innerHTML !== html) $patch.innerHTML = html;
+  $patch.hidden = !html;
+  if (p && p.running && !patchPoll) patchPoll = setTimeout(() => { patchPoll = 0; window.etShell.refreshState(); }, 3000);
+}
+$patch.addEventListener("click", (e) => {
+  const b = e.target.closest("button[data-p]");
+  if (!b) return;
+  try { localStorage.setItem("et-patch-seen", b.dataset.p); } catch (e2) {}
+  $patch.hidden = true;
+});
+async function loadState() { try { shell = await window.ET_STATE; setupDone = shell.setup_done; } catch (e) {} drawBar(lastHref); offerUpdate(); patchLine(); }
 setInterval(() => window.etShell && window.etShell.refreshState(), 20000);
 const $bar = document.getElementById("bar"), $frames = document.getElementById("frames");
 

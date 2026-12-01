@@ -155,6 +155,23 @@ def _run(open_page, stop_with_game, setup=False):
     ui = window.Launcher(url, hub, log)
     hub.window_open, hub.opener, hub.close_window = ui.alive, ui.open, ui.close
     icon = tray.start(url, hub, log, ui.open) if cfg["tray"] else None
+    shown = [config.load().get("db_patch")]
+
+    def tell(text):  # Windows notification from the icon (setting "patch_notice"): the window may well be closed
+        try:
+            if icon and config.load().get("patch_notice", True):
+                icon.notify(text, "Entity Toolkit")
+        except Exception as e:
+            log(f"Notification not shown: {e}")
+
+    def patch_done():
+        now = config.load().get("db_patch")
+        if now and now != shown[0]:
+            shown[0] = now
+            lines = database.patch_state()["lines"]
+            tell(f"Database updated for patch {now}" + (": " + " · ".join(lines) if lines else "")[:200])
+    database.ON_PATCH.append(lambda live: tell(f"Game patch {live}: updating the database..."))
+    database.ON_FINISH.append(patch_done)
     label = assistant.run(hub, ast, stop_with_game=stop_with_game)
     log(f"Entity Toolkit ready: {label} · {'dry run' if cfg['dry_run'] or not cfg['upload'] else 'real upload'}")
     if not ready:
