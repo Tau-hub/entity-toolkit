@@ -97,10 +97,23 @@ def still_this_match(known, seen):
 
 
 def read_complete(allies, known):
-    """A players-menu reading is complete when it found three allies and recognised the survivor each of them plays.
-    It is not when something covered part of the menu (the game's own tooltip when the mouse is on an item or a perk)."""
+    """A players-menu reading is complete when it found three allies, recognised the survivor each of them plays and saw at least one perk.
+    It is not when something covered part of the menu (the game's own tooltip when the mouse is on an item or a perk), nor when no ally
+    shows any perk: their icons were most likely not loaded yet."""
     known = {norm(n) for n in known}
-    return len(allies) >= 3 and all(norm(a.get("survivor") or "") in known for a in allies)
+    if len(allies) < 3 or all(a.get("perks") == [] for a in allies):
+        return False
+    return all(norm(a.get("survivor") or "") in known for a in allies)
+
+
+def perk_doubt(res):
+    """Is a perk of this reading (before empty slots are dropped) doubtful or seen as empty? An icon not loaded yet looks like an empty slot."""
+    return any(p["uncertain"] or p.get("empty") for a in res["allies"] for p in a["perks"]) or any(not a["perks"] for a in res["allies"])
+
+
+def reading_key(res):
+    """What a reading says, to tell whether one more screenshot changed anything."""
+    return [(a["row"], a["survivor"], a["player"], [(p.get("icon"), p.get("empty")) for p in a["perks"]]) for a in res["allies"]]
 
 
 def merge_readings(readings, known):
@@ -120,7 +133,10 @@ def merge_readings(readings, known):
                 b["survivor"], b["player"] = a["survivor"], a["player"] or b["player"]
             elif ok(a) == ok(b) and a["player"] and not b["player"]:
                 b["player"] = a["player"]
-            b["perks"] = [x if x["score"] >= y["score"] else y for x, y in zip(b["perks"], a["perks"])]
+            if b["perks"] and a["perks"]:
+                b["perks"] = [x if x["score"] >= y["score"] else y for x, y in zip(b["perks"], a["perks"])]
+            else:  # one reading saw no perk at all on this row (icons not loaded yet, row covered): the other one's are kept
+                b["perks"] = list(b["perks"] or a["perks"])
     out = dict(readings[0], allies=[rows[r] for r in sorted(rows)])
     for key in ("map", "realm"):
         out[key] = next((r[key] for r in readings if r.get(key)), None)
@@ -257,7 +273,7 @@ class Assistant:
                 # as long as the menu stays open, or at the next Tab, twice at most.
                 self.retries += 1
                 self.players_at = None
-                log(f"Automatic: incomplete reading ({len(self.last_menu[0])} allies, some survivors not recognised): the menu will be read again (retry {self.retries} of 2)")
+                log(f"Automatic: incomplete reading ({len(self.last_menu[0])} allies; a survivor not recognised or no perk seen): the menu will be read again (retry {self.retries} of 2)")
             elif self.complete:
                 self.retries = 0
         elif kind == "end":
@@ -299,15 +315,15 @@ class Assistant:
                 img = winapi.grab_game_monitor(self.hwnd)
                 res = self.analyzer.analyze(img)
             known = an.survivor_names()
-            sure = lambda r: read_complete(r["allies"], known) and not any(p["uncertain"] for a in r["allies"] for p in a["perks"])
-            if not sure(res):  # an ally is missing, or a perk is doubtful (something over it): use the other screenshots taken meanwhile, then what the previous try had read
+            sure = lambda r: read_complete(r["allies"], known) and not perk_doubt(r)
+            if not sure(res):  # an ally is missing, or a perk is doubtful or blank (something over it, icons still loading): use the other screenshots taken meanwhile, then what the previous try had read
                 for n, frame in enumerate(reversed(self.burst.get() if self.burst else []), 1):  # the latest first: the most likely to differ
-                    log(f"Reading not sure ({len(res['allies'])} allies, {sum(p['uncertain'] for a in res['allies'] for p in a['perks'])} doubtful perks): reading another screenshot of the menu ({n})")
-                    before = [(a["row"], a["survivor"], a["player"], [p.get("name") for p in a["perks"]]) for a in res["allies"]]
+                    log(f"Reading not sure ({len(res['allies'])} allies, {sum(p['uncertain'] or p.get('empty', False) for a in res['allies'] for p in a['perks'])} doubtful or blank perks): reading another screenshot of the menu ({n})")
+                    before = reading_key(res)
                     res = merge_readings([res, self.analyzer.analyze(frame)], known)
                     if sure(res):
                         break
-                    if n >= 2 and before == [(a["row"], a["survivor"], a["player"], [p.get("name") for p in a["perks"]]) for a in res["allies"]]:
+                    if n >= 2 and before == reading_key(res):
                         break  # another screenshot changed nothing: the others will not either (a survivor the database does not know, say)
                 if not read_complete(res["allies"], known) and self.partial and time.time() - self.partial[1] < 120:
                     res = merge_readings([res, self.partial[0]], known)

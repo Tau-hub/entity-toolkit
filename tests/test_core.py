@@ -796,6 +796,21 @@ class PatchCompleteness(unittest.TestCase):
                 perks.enrich(data)
         self.assertEqual([p.get("owner") for p in data["perks"]["K"]], ["Blight", None])
 
+    def test_perks_not_loaded_yet_are_not_taken_for_none(self):
+        known = ["Ada Wong"]
+        ally = {"survivor": "Ada Wong", "player": "x", "row": 1}
+        self.assertFalse(assistant.read_complete([dict(ally, perks=[])] * 3, known))
+        self.assertTrue(assistant.read_complete([dict(ally, perks=[])] * 2 + [dict(ally, perks=[{}])], known))
+        slot = {"icon": "i", "uncertain": False, "empty": True}
+        self.assertTrue(assistant.perk_doubt({"allies": [dict(ally, perks=[slot])]}))
+        self.assertFalse(assistant.perk_doubt({"allies": [dict(ally, perks=[dict(slot, empty=False)])]}))
+
+    def test_a_row_without_perks_takes_those_of_another_screenshot(self):
+        blank = {"allies": [{"row": 1, "survivor": "Ada Wong", "player": "x", "perks": []}]}
+        loaded = {"allies": [{"row": 1, "survivor": "Ada Wong", "player": "x", "perks": [{"score": 0.9}]}]}
+        for readings in ([blank, loaded], [loaded, blank]):
+            self.assertEqual(assistant.merge_readings(readings, ["Ada Wong"])["allies"][0]["perks"], [{"score": 0.9}])
+
     def test_the_patch_line_of_the_pages(self):
         from entity_toolkit import config, database
         from entity_toolkit.database import patch

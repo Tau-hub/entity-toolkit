@@ -19,6 +19,7 @@ Releases are made only when they are worth it for the people using the `.exe`: b
 - Setting *When the game is closed*: the window closes and the toolkit stays in the notification area (default), the toolkit quits, or everything is left as it is.
 
 ### Fixed
+- Players menu opened just as it appears: perk icons not loaded yet were taken for empty slots, so no ally got any perk. The other screenshots are now read when a slot looks blank, and a menu where nobody shows a perk is read again.
 - Perks had lost their owner character in the database (Shrine of Secrets, "owned only" filters and the tier list took every perk as yours). The database is repaired at the next update.
 - Shrine of Secrets: a perk spelled differently by NightLight ("Hex: Blood Favor" for "Hex: Blood Favour") was shown as "not in the database yet".
 - The map is read on the end-of-match scoreboard itself (written at its top left since patch 10.3.0): the upload has its map even when the players menu was never opened. The one read from the players menu (Tab) still comes first; each backs the other up.
