@@ -155,7 +155,8 @@ def _run(open_page, stop_with_game, setup=False):
     ui = window.Launcher(url, hub, log)
     hub.window_open, hub.opener, hub.close_window = ui.alive, ui.open, ui.close
     icon = tray.start(url, hub, log, ui.open) if cfg["tray"] else None
-    shown = [config.load().get("db_patch")]
+    version_of = lambda: (config.load().get("db_patch"), config.load().get("db_hotfix"))
+    shown = [version_of()]
 
     def tell(text):  # Windows notification from the icon (setting "patch_notice"): the window may well be closed
         try:
@@ -165,12 +166,14 @@ def _run(open_page, stop_with_game, setup=False):
             log(f"Notification not shown: {e}")
 
     def patch_done():
-        now = config.load().get("db_patch")
-        if now and now != shown[0]:
-            shown[0] = now
-            lines = database.patch_state()["lines"]
-            tell(f"Database updated for patch {now}" + (": " + " · ".join(lines) if lines else "")[:200])
-    database.ON_PATCH.append(lambda live: tell(f"Game patch {live}: updating the database..."))
+        now = version_of()
+        if now[0] and now != shown[0]:
+            before, shown[0] = shown[0], now
+            state = database.patch_state()
+            fix = state["hotfix"] if now[1] != before[1] else None
+            what = ", ".join(fix["names"]) if fix else " · ".join(state["lines"])
+            tell((f"{fix['title']}" if fix else f"Database updated for patch {now[0]}") + (": " + what if what else "")[:200])
+    database.ON_PATCH.append(lambda name: tell(f"{name}: updating the database..."))
     database.ON_FINISH.append(patch_done)
     label = assistant.run(hub, ast, stop_with_game=stop_with_game)
     log(f"Entity Toolkit ready: {label} · {'dry run' if cfg['dry_run'] or not cfg['upload'] else 'real upload'}")

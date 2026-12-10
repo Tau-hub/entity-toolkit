@@ -29,6 +29,7 @@ DEFAULTS = {
     "update_install": "ask",      # a newer Entity Toolkit exists: "ask" (offer to install it), "auto" (install it when the game is not running) or "never" (only tell)
     "first_download": True,       # download the database by itself at the very first start, when this copy ships without one
     "update_on_patch": True,      # at start then every hour: a new game patch refreshes the database; what its notes announce and is missing is tried again
+    "db_hotfix": 0,               # date of the balance update (no version number) the database was last refreshed after (set by the update)
     "patch_notice": True,         # say when a new game patch updates the database: Windows notification and a line under the page buttons
     "db_missing": [],             # announced by the patch notes but not in the database yet (set by the update, tried again)
     "db_missing_tried": 0,        # when that was last looked at

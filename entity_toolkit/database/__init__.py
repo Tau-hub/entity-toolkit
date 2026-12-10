@@ -23,7 +23,7 @@ STEPS = [
 
 STATE = {"running": False, "step": None, "steps": {}, "log": [], "finished": None, "changes": [], "missing": [], "trigger": None, "todo": []}
 ON_FINISH = []  # callbacks run after every update (the running program reloads what it keeps in memory)
-ON_PATCH = []   # callbacks run with the patch number when a new game patch is seen, before the database is refreshed for it
+ON_PATCH = []   # callbacks run with the update's name when a new patch or balance update is seen, before the database is refreshed for it
 _lock = threading.Lock()
 
 
@@ -69,7 +69,10 @@ def patch_state():
     with _lock:
         running, step, todo = STATE["running"], STATE["step"], list(STATE["todo"])
     done = cfg.get("db_patch") or ""
-    return {"live": info.get("live") or "", "title": info.get("title") or "", "date": info.get("date"), "db": done, "running": running,
+    fix = info.get("hotfix") or None
+    return {"hotfix": fix and {"title": fix["title"], "date": fix["date"], "names": [what for what, _ in fix["changes"]]},
+            "db_hotfix": cfg.get("db_hotfix") or 0,
+            "live": info.get("live") or "", "title": info.get("title") or "", "date": info.get("date"), "db": done, "running": running,
             "step": dict(STEPS).get(step, ""), "index": todo.index(step) + 1 if step in todo else 0, "total": len(todo),
             "lines": last["lines"] if last and last.get("patch") == done else []}
 
@@ -154,6 +157,7 @@ def run(only=None, refresh=False, trigger="manual"):
             try:
                 from . import patch
                 cfg["db_patch"] = (patch.load() or {}).get("live") or cfg.get("db_patch") or ""
+                cfg["db_hotfix"] = ((patch.load() or {}).get("hotfix") or {}).get("date") or cfg.get("db_hotfix") or 0
             except Exception:
                 pass
             config.save(cfg)
@@ -200,6 +204,7 @@ def patch_changed(live, cfg, stored):
 
 PATCH_EVERY = 3600       # one small request to the Steam announcements: the toolkit can stay in the notification area for days
 RETRY_EVERY = 3 * 3600   # while something announced is missing from the database
+FOLLOW_FOR, FOLLOW_EVERY = 2 * 86400, 6 * 3600  # after a balance update, the community sites catch up over the following hours
 
 
 LOOK_NOW = threading.Event()  # set when the game starts: the patch is looked at without waiting for the next hour
@@ -209,12 +214,18 @@ def look_now():
     LOOK_NOW.set()
 
 
-def next_action(now, cfg, live, stored, is_due):
-    """What the background loop has to do now: "patch", "missing", "age" or None. `live` is None when the patch was not asked this time."""
+def next_action(now, cfg, live, stored, is_due, hotfix=0):
+    """What the background loop has to do now: "patch", "hotfix", "missing", "follow", "age" or None. `live` is None when the patch was not
+    asked this time; `hotfix` is the date of the newest balance update then seen (0: none)."""
     if live and patch_changed(live, cfg, stored):
         return "patch"
+    if live and cfg.get("db_patch") and hotfix > (cfg.get("db_hotfix") or 0):
+        return "hotfix"
     if cfg.get("update_on_patch") and cfg.get("db_missing") and now - (cfg.get("db_missing_tried") or 0) >= RETRY_EVERY:
         return "missing"
+    fixed = cfg.get("db_hotfix") or 0
+    if cfg.get("update_on_patch") and fixed and now - fixed < FOLLOW_FOR and now - (cfg.get("last_update") or 0) >= FOLLOW_EVERY:
+        return "follow"
     return "age" if is_due else None
 
 
@@ -245,16 +256,23 @@ def start_auto_update(log=_log):
                             patch.main(log)
                         check_complete()
                         checked, cfg = True, config.load()
-                    live, now = None, time.time()  # wall clock: it also moves while the computer sleeps
+                    live, fix, now = None, None, time.time()  # wall clock: it also moves while the computer sleeps
                     asked = LOOK_NOW.is_set()
                     LOOK_NOW.clear()
                     if cfg.get("update_on_patch") and (asked or now - looked_at >= PATCH_EVERY):
-                        live, looked_at = patch.latest()[0], now
-                    action = next_action(now, cfg, live, patch.load(), due())
+                        items = patch.feed()
+                        live, fix, looked_at = patch.pick(items)[0], patch.hotfix(items), now
+                    action = next_action(now, cfg, live, patch.load(), due(), fix["date"] if fix else 0)
                     if action == "patch":
                         log(f"The game is now on patch {live} (the database is for {cfg.get('db_patch') or (patch.load() or {}).get('live')}): refreshing it in the background")
                         for cb in ON_PATCH:
-                            cb(live)
+                            cb(f"Game patch {live}")
+                    elif action == "hotfix":
+                        log(f"{fix['title']} is out: refreshing the database in the background")
+                        for cb in ON_PATCH:
+                            cb(fix["title"])
+                    elif action == "follow":
+                        log("Balance update of the last two days: reading the community sites again")
                     elif action == "missing":
                         log("Still missing from the database: " + ", ".join(cfg["db_missing"]) + ". Trying again")
                     elif action == "age":

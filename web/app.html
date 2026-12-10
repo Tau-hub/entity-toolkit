@@ -126,11 +126,15 @@ function patchLine() {
   const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;");
   const notes = '<a href="https://store.steampowered.com/news/app/381210" target="_blank" rel="noopener">Patch notes</a>';
   let html = "";
+  const fix = p && p.hotfix, key = p ? p.db + "|" + p.db_hotfix : "";
   if (p && p.running) html = `<span><b>Updating the database…</b> game patch ${esc(p.live || "?")}${p.index ? ` · step ${p.index} of ${p.total}: ${esc(p.step)}` : ""}</span>`;
   else if (p && p.live && p.db && p.live !== p.db) html = `<span><b>Patch ${esc(p.live)} is out</b> · the database is still for ${esc(p.db)} (“Update database” in Settings)</span>${notes}`;
-  else if (p && p.db && p.db !== seenPatch) {
+  else if (fix && key !== seenPatch) {
+    html = `<span><b>${esc(fix.title)}</b>${fix.names.length ? " · changes to " + esc(fix.names.join(", ")) : ""}${p.db_hotfix < fix.date ? " · database not updated yet" : ""} (details in Settings)</span>${notes}<button title="Close" data-p="${esc(key)}">×</button>`;
+  }
+  else if (p && p.db && key !== seenPatch) {
     const day = p.date && p.live === p.db ? " (" + new Date(p.date * 1000).toLocaleDateString() + ")" : "";
-    html = `<span><b>Database up to date for patch ${esc(p.db)}</b>${day} · ${p.lines.length ? esc(p.lines.join(" · ")) : "no new or changed content"}</span>${notes}<button title="Close" data-p="${esc(p.db)}">×</button>`;
+    html = `<span><b>Database up to date for patch ${esc(p.db)}</b>${day} · ${p.lines.length ? esc(p.lines.join(" · ")) : "no new or changed content"}</span>${notes}<button title="Close" data-p="${esc(key)}">×</button>`;
   }
   if ($patch.innerHTML !== html) $patch.innerHTML = html;
   $patch.hidden = !html;

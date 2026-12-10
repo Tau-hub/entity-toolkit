@@ -27,6 +27,37 @@ def pick(items):
     return best
 
 
+HEADING = r"\[p\]\s*\[b\]([^\[\]]{2,60})\[/b\]\s*\[/p\]|\[h[1-4]\](.*?)\[/h[1-4]\]"
+ITEM = r"\[\*\]\s*\[p\](.*?)\[/p\]"
+
+
+def changes_of(contents):
+    """[[what, [change, ...]]] of a patch note: its headings and the list items under each (the comments around them are left out)."""
+    plain = lambda s: " ".join(re.sub(r"\[/?(?:\*|[a-z0-9]+)(?:=[^\]]*)?\]", "", s).split())
+    out = []
+    for m in re.finditer(ITEM + "|" + HEADING, contents, re.S):
+        if m.group(1) is not None:
+            if not out:
+                out.append(["Changes", []])
+            out[-1][1].append(plain(m.group(1)))
+        else:
+            out.append([plain(m.group(2) or m.group(3)), []])
+    return [s for s in out if s[1]]
+
+
+def hotfix(items):
+    """The newest update without a version number released after the live patch ("Live Balance Update | December 10, 2026": changed on
+    the game's servers, no download), as {"title", "date", "changes"}; None if there is none."""
+    since = pick(items)[2]
+    found = [n for n in items if n.get("feedname") == "steam_community_announcements" and n["date"] > since
+             and not VERSION.match(n["title"]) and "PTB" not in n["title"].upper()
+             and ("patchnotes" in (n.get("tags") or []) or "balance update" in n["title"].lower())]
+    if not found:
+        return None
+    n = max(found, key=lambda x: x["date"])
+    return {"title": n["title"].strip(), "date": n["date"], "changes": changes_of(n.get("contents", ""))}
+
+
 def feed():
     req = urllib.request.Request(FEED, headers={"User-Agent": "Mozilla/5.0"})
     return json.loads(urllib.request.urlopen(req, timeout=30).read().decode("utf8", "replace"))["appnews"]["newsitems"]
@@ -39,10 +70,12 @@ def latest():
 def main(log=print):
     items = feed()
     version, title, date = pick(items)
-    new, later = verify.announced(items, version), verify.upcoming(items, version)
+    new, later, fix = verify.announced(items, version), verify.upcoming(items, version), hotfix(items)
     paths.ensure()
-    paths.PATCH.write_text(json.dumps({"live": version, "title": title, "date": date, "fetched": int(time.time()), "new": new, "upcoming": later}), encoding="utf8")
+    paths.PATCH.write_text(json.dumps({"live": version, "title": title, "date": date, "fetched": int(time.time()), "new": new, "upcoming": later, "hotfix": fix}), encoding="utf8")
     log(f"Game patch: {version} ({title}, {time.strftime('%Y-%m-%d', time.localtime(date))})")
+    if fix:
+        log(f"Since then: {fix['title']} ({', '.join(what for what, _ in fix['changes']) or 'see the patch notes'})")
     if new:
         log("Announced in the patch notes: " + ", ".join(f"{k.lower()} {n}" for k, n in new))
     if later:

@@ -811,6 +811,22 @@ class PatchCompleteness(unittest.TestCase):
         for readings in ([blank, loaded], [loaded, blank]):
             self.assertEqual(assistant.merge_readings(readings, ["Ada Wong"])["allies"][0]["perks"], [{"score": 0.9}])
 
+    def test_a_balance_update_without_a_version_number(self):
+        from entity_toolkit import database
+        from entity_toolkit.database import patch
+        note = "[p]Say hello to [b]updates[/b]![/p][p][b]The Example[/b] [/p][list][*][p]Cooldown is 8s [i](was 6)[/i] [/p][/*][/list][p][i]Dev note: why.[/i][/p]"
+        items = [{"title": "9.1.0 | Patch", "date": 100, "feedname": "steam_community_announcements", "contents": ""},
+                 {"title": "Live Balance Update | May 1", "date": 200, "feedname": "steam_community_announcements", "tags": ["patchnotes"], "contents": note},
+                 {"title": "A sale", "date": 300, "feedname": "steam_community_announcements", "contents": ""}]
+        fix = patch.hotfix(items)
+        self.assertEqual((fix["date"], fix["changes"]), (200, [["The Example", ["Cooldown is 8s (was 6)"]]]))
+        self.assertIsNone(patch.hotfix(items[:1]))
+        cfg = {"db_patch": "9.1.0", "update_on_patch": True}
+        self.assertEqual(database.next_action(1000, cfg, "9.1.0", None, False, 200), "hotfix")
+        cfg.update(db_hotfix=200, last_update=1000)
+        self.assertIsNone(database.next_action(2000, cfg, "9.1.0", None, False, 200))
+        self.assertEqual(database.next_action(1000 + 7 * 3600, cfg, None, None, False), "follow")
+
     def test_the_patch_line_of_the_pages(self):
         from entity_toolkit import config, database
         from entity_toolkit.database import patch

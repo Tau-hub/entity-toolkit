@@ -7,6 +7,7 @@ Releases are made only when they are worth it for the people using the `.exe`: b
 ## [Unreleased]
 
 ### Added
+- Balance updates without a version number ("Live Balance Update", applied on the game's servers) are noticed: the database is refreshed (and again over the next two days, as the community sites catch up), the line under the page buttons names what changed, and Settings lists every change.
 - The small box at the top left of the game now also tells what was recognised on the players menu (map, allies not read), an unrecognised screen, the map sent with the upload and errors. Same setting as before.
 - A game patch is now visible: a Windows notification when it starts updating the database and when it is done, and a line under the page buttons (progress, then what changed, with a link to the Steam patch notes). Setting in Settings, on by default. The patch is also looked for a few seconds after start (it waited a minute) and as soon as the game is launched.
 - Pages already open follow a database update: Settings shows it step by step, with what it brought at the top of "The data", and the other pages reload their data.
