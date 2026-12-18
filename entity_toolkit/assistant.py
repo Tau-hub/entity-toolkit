@@ -220,6 +220,16 @@ class Assistant:
         if self.overlay and self.hwnd and self.cfg.get("notice", True):
             self.overlay.notice(text, self.hwnd, seconds)
 
+    def match_over(self):
+        """The end-of-match scoreboard is on screen: your match is over, whether or not the others finish theirs. The allies' perks are
+        removed and the next Tab reads the players menu again, also if you leave before the scoreboard is complete (nothing sent)."""
+        if self.last_menu is None and self.players_at is None:
+            return
+        if self.overlay:
+            self.overlay.hide()
+        self.last_menu, self.players_at, self.complete, self.retries = None, None, False, 0
+        log("Scoreboard on screen: the match is over for you, the perks are removed")
+
     # ----- dispatch -----
     def handle(self, img, quiet=False):
         """`quiet` (automatic mode): a screen that is neither the menu nor the scoreboard is simply ignored, without a sound."""

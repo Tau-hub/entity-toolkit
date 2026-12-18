@@ -45,7 +45,7 @@ Choose **Hotkey** in Settings → *Hotkey or automatic* if you would rather deci
 | The **players menu**, as killer | Map remembered (optional: without it, the map is read on the scoreboard) |
 | The game (menu closed), overlay shown | Nothing changes: the overlay stays (only the scoreboard or your clear key removes it) |
 | The game (menu closed), overlay removed | Overlay put back with the last perks read |
-| The **match scoreboard** | Overlay removed, screenshot sent to NightLight, match reviewed and confirmed, your character's level corrected |
+| The **match scoreboard** (even if you leave before everyone has finished) | Overlay removed, screenshot sent to NightLight, match reviewed and confirmed, your character's level corrected |
 | Anything else | "Not ok" sound, nothing is sent |
 
 Both keys are changed in Settings → *Hotkey or automatic*; a new shortcut takes effect the next time the toolkit starts.

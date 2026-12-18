@@ -796,6 +796,15 @@ class PatchCompleteness(unittest.TestCase):
                 perks.enrich(data)
         self.assertEqual([p.get("owner") for p in data["perks"]["K"]], ["Blight", None])
 
+    def test_the_scoreboard_ends_the_match_for_you(self):
+        from unittest import mock
+        ast = assistant.Assistant(mock.Mock(), overlay=mock.Mock())
+        ast.last_menu, ast.players_at, ast.complete = ([], 0, None, 0), 5.0, True
+        ast.match_over()
+        ast.match_over()  # seen again and again while the scoreboard stays: done once
+        self.assertEqual((ast.last_menu, ast.players_at, ast.complete), (None, None, False))
+        ast.overlay.hide.assert_called_once()
+
     def test_perks_not_loaded_yet_are_not_taken_for_none(self):
         known = ["Ada Wong"]
         ally = {"survivor": "Ada Wong", "player": "x", "row": 1}

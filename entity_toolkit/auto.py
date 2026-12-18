@@ -21,7 +21,7 @@ import mss
 import numpy as np
 from PIL import Image, ImageFilter
 
-from . import ocr, winapi
+from . import captures, ocr, winapi
 
 STRIP = (0.0, 0.04, 0.45, 0.17)   # left, top, right, bottom of the strip holding both titles, as fractions of the game's monitor
 END_EVERY = 2.0                   # seconds between two looks for the scoreboard
@@ -234,6 +234,7 @@ class Watcher:
                 self.looks = []
                 self.press(hwnd, "players menu seen", img, False)  # the overlay stays: it is not on the part of the screen that is read
             elif not self.looks:
+                captures.save(img, "tab-missed")  # what was on screen at the last look, to understand afterwards
                 self.log("Automatic: Tab pressed but the players menu was not seen (closed too fast?): press Tab again, a little longer")
             return 0.02
         kind = look(hwnd)
@@ -248,6 +249,7 @@ class Watcher:
                     self.press(hwnd, "players menu seen", img, False)  # the overlay stays: it is not on the part of the screen that is read
         elif kind == "end":
             self.looks = []
+            self.ast.match_over()
             if not want_end(self.ast.end_at, now):
                 return 0.03
             img = winapi.grab_game_monitor(hwnd)

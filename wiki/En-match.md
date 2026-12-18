@@ -45,7 +45,7 @@ Choisis **Hotkey** dans Settings → *Hotkey or automatic* si tu préfères déc
 | Le **menu des joueurs**, en tueur | Map mémorisée (facultatif : sans ça, la map est lue sur le tableau) |
 | Le jeu (menu fermé), overlay affiché | Rien ne change : l'overlay reste (seuls le tableau de fin ou ta touche qui retire l'overlay l'enlèvent) |
 | Le jeu (menu fermé), overlay retiré | Overlay remis avec les dernières perks lues |
-| Le **tableau de fin** | Overlay retiré, capture envoyée à NightLight, match revu et validé, niveau de ton personnage corrigé |
+| Le **tableau de fin** (même si tu pars avant que tout le monde ait fini) | Overlay retiré, capture envoyée à NightLight, match revu et validé, niveau de ton personnage corrigé |
 | Tout autre écran | Son « pas ok », rien n'est envoyé |
 
 Les deux touches se changent dans Settings → *Hotkey or automatic* ; un nouveau raccourci prend effet au prochain démarrage de l'outil.
