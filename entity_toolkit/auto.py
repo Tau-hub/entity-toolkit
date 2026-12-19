@@ -213,7 +213,7 @@ class Watcher:
             self.looks, self.confirm = [], 0
             return 0.5
         tab = winapi.combo_down([VK_TAB])
-        if tab and not self.tab_down and want_players(self.ast.players_at, now):
+        if tab and not self.tab_down and (self.ast.match_map or want_players(self.ast.players_at, now)):  # match known: the map is still checked
             self.looks = [now + d for d in TAB_LOOKS]
         self.tab_down = tab
         after_tab = bool(self.looks) and now >= self.looks[0]
@@ -232,7 +232,8 @@ class Watcher:
             img = winapi.grab_game_monitor(hwnd)
             if read_kind(strip_of(img)) == "players":
                 self.looks = []
-                self.press(hwnd, "players menu seen", img, False)  # the overlay stays: it is not on the part of the screen that is read
+                if not self.ast.already_read(img):
+                    self.press(hwnd, "players menu seen", img, False)  # the overlay stays: it is not on the part of the screen that is read
             elif not self.looks:
                 captures.save(img, "tab-missed")  # what was on screen at the last look, to understand afterwards
                 self.log("Automatic: Tab pressed but the players menu was not seen (closed too fast?): press Tab again, a little longer")
@@ -246,7 +247,8 @@ class Watcher:
                 img = winapi.grab_game_monitor(hwnd)
                 if read_kind(strip_of(img)) == "players":
                     self.looks = []
-                    self.press(hwnd, "players menu seen", img, False)  # the overlay stays: it is not on the part of the screen that is read
+                    if not self.ast.already_read(img):
+                        self.press(hwnd, "players menu seen", img, False)  # the overlay stays: it is not on the part of the screen that is read
         elif kind == "end":
             self.looks = []
             self.ast.match_over()

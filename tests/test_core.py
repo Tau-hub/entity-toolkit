@@ -3,6 +3,7 @@ import json
 import os
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -795,6 +796,22 @@ class PatchCompleteness(unittest.TestCase):
             with mock.patch.object(paths, "KILLERS", f), mock.patch.object(paths, "SURVIVORS", Path(d) / "none.json"):
                 perks.enrich(data)
         self.assertEqual([p.get("owner") for p in data["perks"]["K"]], ["Blight", None])
+
+    def test_a_match_is_read_once(self):
+        from unittest import mock
+        ast = assistant.Assistant(mock.Mock(), overlay=mock.Mock())
+        self.assertFalse(ast.already_read(None))  # nothing read yet
+        ast.match_map = ("Suffocation Pit", time.time())
+        found = lambda name: mock.patch.object(assistant.rc, "recognize_map", return_value={"maps": (1.0, name) if name else None})
+        with found("Suffocation Pit"):
+            self.assertTrue(ast.already_read(None))
+        with found(None):  # map unreadable this time: still the same match
+            self.assertTrue(ast.already_read(None))
+        with found("Badham Preschool"):  # another map: a new match, even without a scoreboard in between
+            self.assertFalse(ast.already_read(None))
+        ast.match_over()
+        self.assertIsNone(ast.match_map)
+        ast.overlay.badge.assert_called_with("", None)
 
     def test_the_scoreboard_ends_the_match_for_you(self):
         from unittest import mock

@@ -309,6 +309,7 @@ class Overlay:
         self.pending = False
         self.hits, self.rect, self.game_hwnd = [], None, None   # perk icons on screen, the game window: to show a perk's text under the mouse
         self.hover_on = True
+        self.badge_ok = True   # False once Windows refused to keep the permanent box out of screenshots
         self.tip_shown = None  # (x0, y0) of the icon whose text is shown (set by the drawing thread)
         self.cursor_fn, self.front_fn = cursor_fn, front_fn
         self.active = threading.Event()  # set while the overlay is on screen AND hover is enabled: the hover thread blocks (no CPU) otherwise
@@ -386,6 +387,20 @@ class Overlay:
             self.q.put(("notice", text, (r.left, r.top, r.right - r.left, r.bottom - r.top), seconds))
         except Exception:
             pass
+
+    def badge(self, text, game_hwnd):
+        """A small box that stays at the top left of the game window (click-through, left out of screenshots so the screen can still be
+        read under it), hidden while the game is not in front; "" removes it. False when it cannot be shown."""
+        if not text:
+            self.q.put(("badge", "", None, None))
+            return False
+        try:
+            r = wintypes.RECT()
+            user32.GetWindowRect(game_hwnd, ctypes.byref(r))
+            self.q.put(("badge", text, (r.left, r.top, r.right - r.left, r.bottom - r.top), game_hwnd))
+        except Exception:
+            return False
+        return self.badge_ok
 
     def hide(self):
         was = self.visible or self.pending
@@ -513,6 +528,59 @@ class Overlay:
                 self.tip_shown = (x0, y0)
 
             note = {}
+            mark = {"w": None, "text": "", "hwnd": None, "up": False}
+
+            def box(color):
+                w = tk.Toplevel(root)
+                w.withdraw()
+                w.overrideredirect(True)
+                w.configure(bg=color)
+                lab = tk.Label(w, bg="#14161c", fg="#f2ebe0", font=("Segoe UI", 8), padx=6, pady=1)
+                lab.pack(padx=1, pady=1)
+                return w, lab
+
+            def click_through(w):
+                hwnd = user32.GetParent(w.winfo_id()) or w.winfo_id()
+                ex = user32.GetWindowLongW(hwnd, GWL_EXSTYLE)
+                user32.SetWindowLongW(hwnd, GWL_EXSTYLE, ex | WS_EX_TRANSPARENT | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW | WS_EX_LAYERED)
+                return hwnd
+
+            def badge(text, rect, hwnd):
+                if mark["w"] is None:
+                    if not text:
+                        return
+                    mark["w"], mark["lab"] = box("#3fa66a")
+                mark.update(text=text, hwnd=hwnd)
+                if not text:
+                    mark["w"].withdraw()
+                    mark["up"] = False
+                    return
+                mark["lab"].config(text=text)
+                mark["w"].update_idletasks()
+                mark["w"].geometry(f"+{rect[0] + 8}+{rect[1] + 8}")
+                badge_front()
+
+            def badge_front():  # shown only while the game is in front: it must not float over other windows
+                w = mark["w"]
+                if w is None or not mark["text"]:
+                    return
+                if not (self.badge_ok and self.front_fn(mark["hwnd"])):
+                    if mark["up"]:
+                        w.withdraw()
+                        mark["up"] = False
+                    return
+                if mark["up"]:
+                    return
+                w.deiconify()
+                hwnd = click_through(w)
+                # 0x11 = WDA_EXCLUDEFROMCAPTURE: the map and the scoreboard title are read from screenshots of that corner
+                if not user32.SetWindowDisplayAffinity(hwnd, 0x11):
+                    self.badge_ok = False
+                    w.withdraw()
+                    self.log("Map box: Windows cannot keep it out of screenshots: not shown")
+                    return
+                w.attributes("-topmost", True)
+                mark["up"] = True
 
             def notice(text, rect, seconds):
                 if "w" not in note:
@@ -533,7 +601,8 @@ class Overlay:
                 note["lab"].config(text=text)
                 w.update_idletasks()
                 gl, gt, gw, gh = rect
-                w.geometry(f"+{gl + 8}+{gt + 8}")
+                under = mark["w"].winfo_reqheight() + 4 if mark["up"] else 0  # below the box that stays
+                w.geometry(f"+{gl + 8}+{gt + 8 + under}")
                 w.deiconify()
                 hwnd = user32.GetParent(w.winfo_id()) or w.winfo_id()
                 ex = user32.GetWindowLongW(hwnd, GWL_EXSTYLE)
@@ -547,6 +616,8 @@ class Overlay:
                         cmd = self.q.get_nowait()
                         if cmd[0] == "notice":
                             notice(cmd[1], cmd[2], cmd[3])
+                        elif cmd[0] == "badge":
+                            badge(cmd[1], cmd[2], cmd[3])
                         elif cmd[0] == "hide":
                             tip_hide()
                             root.withdraw()
@@ -558,6 +629,7 @@ class Overlay:
                             self._draw(root, canvas, photos, style, cmd[1], cmd[2])
                 except queue.Empty:
                     pass
+                badge_front()
                 root.after(50 if self.visible else 250, poll)  # nothing on screen: look at the queue only 4 times a second
 
             poll()

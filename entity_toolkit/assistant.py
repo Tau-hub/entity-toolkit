@@ -206,6 +206,9 @@ class Assistant:
         self.complete = False   # the last players-menu reading found the three allies and their survivors
         self.burst = None       # the extra screenshots being taken for the press in progress
         self.partial = None     # (incomplete reading, time): completed by the next reading of the same menu
+        self.match_map = None   # (map, when) once the current match has been read for good: Tab then only reads again on another map
+        self.survivor_view = False  # the last players menu read was a survivor's
+        self.map_read = None    # the map read on the last players menu
         self.retries = 0        # automatic mode: readings done again because the last one was incomplete (at most 2 per match)
 
     @property
@@ -220,11 +223,40 @@ class Assistant:
         if self.overlay and self.hwnd and self.cfg.get("notice", True):
             self.overlay.notice(text, self.hwnd, seconds)
 
+    def badge(self, name):
+        """The small box that stays at the top left of the game once the map of the match is known (setting "map_badge"); None removes it.
+        Returns True when it is shown."""
+        if not self.overlay:
+            return False
+        if name and self.hwnd and self.cfg.get("map_badge", True):
+            return bool(self.overlay.badge(f"\u2713 Map saved: {name}", self.hwnd))
+        self.overlay.badge("", None)
+        return False
+
+    def forget_match(self):
+        """The next players menu is another match: it is read in full."""
+        self.match_map = self.map_read = None
+        self.badge(None)
+
+    def already_read(self, img):
+        """Automatic mode, players menu opened again: is it the match already read? Only the map (and, as a survivor, the names) are
+        looked at. Another map means another match, even if no scoreboard was seen for the previous one."""
+        if not self.match_map or time.time() - self.match_map[1] > 45 * 60:
+            return False
+        found = rc.recognize_map(img)["maps"]
+        if found and found[1] != self.match_map[0]:
+            return False
+        if self.last_menu and not still_this_match([a["survivor"] for a in self.last_menu[0]], names_on_screen(img)):
+            return False
+        self.players_at = time.time()
+        return True
+
     def match_over(self):
         """The end-of-match scoreboard is on screen: your match is over, whether or not the others finish theirs. The allies' perks are
         removed and the next Tab reads the players menu again, also if you leave before the scoreboard is complete (nothing sent)."""
-        if self.last_menu is None and self.players_at is None:
+        if self.last_menu is None and self.players_at is None and self.match_map is None:
             return
+        self.forget_match()
         if self.overlay:
             self.overlay.hide()
         self.last_menu, self.players_at, self.complete, self.retries = None, None, False, 0
@@ -241,12 +273,9 @@ class Assistant:
                 log("Automatic: nothing to read after all: the overlay is put back")
                 self.overlay.watch(allies, me, lambda: winapi.grab_game_monitor(self.hwnd), self.hwnd, menu)
             return
-        if quiet and kind == "players" and self.complete and self.last_menu and time.time() - self.last_menu[3] < 45 * 60:
-            # automatic mode, menu opened again during the match: when the same allies are on screen, the perks already shown stay as they are
-            if still_this_match([a["survivor"] for a in self.last_menu[0]], names_on_screen(img)):
-                log("Automatic: players menu seen again, same match: the perks already shown are kept")
-                self.players_at = time.time()
-                return
+        if quiet and kind == "players" and self.already_read(img):
+            log("Automatic: players menu seen again, same match: nothing to read again")
+            return
         if quiet and kind == "end" and not all(auto.rows_revealed(img)):
             # automatic mode: between seeing the finished scoreboard and taking the picture to send, something came over it
             # (another window, a page change). An incomplete picture is never sent: the scoreboard is looked at again.
@@ -286,10 +315,14 @@ class Assistant:
                 log(f"Automatic: incomplete reading ({len(self.last_menu[0])} allies; a survivor not recognised or no perk seen): the menu will be read again (retry {self.retries} of 2)")
             elif self.complete:
                 self.retries = 0
+            # read for good: the map is known and, as a survivor, the allies too (or two retries did not do better)
+            done = self.map_read and (not self.survivor_view or self.complete or self.retries >= 2)
+            self.match_map = (self.map_read, time.time()) if done else None
         elif kind == "end":
             self.end_at, self.players_at = time.time(), None
             self.sent_board = img.copy()
             self.complete, self.retries = False, 0
+            self.forget_match()
             self.last_menu = None  # the match is over: its perks must never come back (not as an overlay, not as mouse checks)
             self.on_end(img, quiet)
         elif self.overlay and self.cfg["overlay"] and self.last_menu and time.time() - self.last_menu[3] < 45 * 60:
@@ -315,6 +348,8 @@ class Assistant:
         if self.analyzer is None:
             self.analyzer = an.Analyzer()
         survivor_view = self.analyzer.menu_visible(img)
+        self.survivor_view, self.map_read = survivor_view, mem["map"] if mem else None
+        shown = self.badge(self.map_read) if mem else False
         if survivor_view:  # survivor layout: the allies' perks are readable
             res = self.analyzer.analyze(img)
             for _ in range(2):  # menu still opening: the names come out empty, so look again a moment later
@@ -370,7 +405,8 @@ class Assistant:
         sounds.beep(ok)  # survivor: map + allies read; killer: map read
         # same small box as "Uploading...": what was recognised (the perks have their own overlay, so only a problem is told about them)
         if ok:
-            self.notify(f"Map recognised: {mem['map']}", 4)
+            if not shown:  # the box that stays says it already
+                self.notify(f"Map recognised: {mem['map']}", 4)
         elif mem:
             self.notify(f"Map recognised: {mem['map']} · allies not read", 6)
         else:
@@ -518,6 +554,7 @@ def run(hub, ast, stop_with_game=True):
         was = ast.overlay.hide() if ast.overlay else False  # removes the drawing or cancels a wait in progress
         ast.last_menu = None  # a press outside the menu no longer puts it back
         ast.players_at = None  # automatic mode: the next Tab reads the menu again
+        ast.forget_match()
         log("Overlay removed" if was else "No overlay to remove (perk memory cleared)")
 
     def keys():
@@ -552,6 +589,7 @@ def run(hub, ast, stop_with_game=True):
                     seen = False  # handled once per game session
                     action = config.load().get("game_close") or "tray"
                     log(f"Game closed: {action}")
+                    ast.forget_match()
                     if action == "quit" and stop_with_game:
                         deadline = time.time() + 240  # lets an upload / review in progress finish
                         while ast.busy.locked() and time.time() < deadline:

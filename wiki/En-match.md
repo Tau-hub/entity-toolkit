@@ -72,6 +72,8 @@ Ta touche de capture et ta touche qui retire l'overlay continuent de marcher en 
 
 ## Dans les deux modes
 
+**Le cadre de la map.** Une fois la map lue, un petit cadre en haut à gauche du jeu la garde affichée jusqu'au tableau de fin : tu sais qu'elle est enregistrée, et rouvrir le menu ne relit rien (seule une map différente compte comme une nouvelle partie). Il se cache quand le jeu n'est pas au premier plan, n'apparaît ni sur les captures ni sur les enregistrements, et se désactive dans Settings.
+
 **Retirer l'overlay.** Ta touche qui retire l'overlay efface les perks affichées et les oublie (pratique si tu ne veux pas envoyer ce match).
 
 **Lire une perk.** Tant que la souris est libre (accroché, mort, spectateur), survole une icône de l'overlay pour voir son texte ; sors de l'icône et il disparaît. L'outil ne lit que la position de la souris (aucun hook, rien n'est lu dans le jeu) : rien du tout quand l'overlay est caché, deux fois par seconde pendant que tu joues (le jeu cache et verrouille le curseur), et une vérification rapide (25 fois par seconde) seulement quand la souris est libre **et** près des icônes. En jeu normal, la souris est verrouillée sur la caméra, donc rien ne s'affiche. `data/entity_toolkit.log` le consigne : des lignes `Overlay hover:` à chaque changement (souris verrouillée / libre, texte affiché / caché) et un résumé du nombre de vérifications chaque minute.

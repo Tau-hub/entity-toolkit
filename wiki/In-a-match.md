@@ -72,6 +72,8 @@ Your capture key and your clear key keep working in automatic mode, for instance
 
 ## In both modes
 
+**The map box.** Once the map is read, a small box at the top left of the game keeps it in sight until the scoreboard: you know it is saved, and opening the menu again reads nothing (only a different map counts as a new match). It is hidden while the game is not in front, does not appear on screenshots or recordings, and can be turned off in Settings.
+
 **Removing the overlay.** Your clear key removes the overlay and forgets the perks (handy if you do not want to upload that match).
 
 **Reading a perk.** While the mouse is free (hooked, dead, spectating), hover an icon of the overlay to see its text; move off the icon and it goes away. It only reads the mouse position (no hook, nothing read from the game): nothing at all while the overlay is hidden, twice a second while you play (the game hides and locks the cursor), and a fast check (25 times a second) only when the mouse is free **and** near the icons. During normal play the mouse is locked to the camera, so nothing shows. `data/entity_toolkit.log` records it: `Overlay hover:` lines for every change (mouse locked / free, text shown / hidden) and a summary of the number of checks each minute.

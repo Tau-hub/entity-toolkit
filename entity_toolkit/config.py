@@ -11,6 +11,7 @@ DEFAULTS = {
     "overlay": True,              # draw the allies' perks over the game's survivor list
     "perk_hover": True,           # show a perk's text when the mouse is over its icon (the game frees the cursor when you are hooked or dead)
     "sounds": True,               # small "ok" / "not ok" sounds
+    "map_badge": True,            # once the map of the match is read, a small box keeps it at the top left of the game
     "notice": True,               # short messages over the game: what was recognised, "Uploading..." (leave the scoreboard at once), "Uploaded", errors
     "upload": True,               # send the scoreboard to NightLight when you press the key on it
     "fix_unknown": True,          # after an upload, fill in what NightLight did not recognise: the character (read on your screenshot) and the disconnect flag
